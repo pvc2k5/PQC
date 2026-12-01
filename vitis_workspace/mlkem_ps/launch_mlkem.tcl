@@ -3,6 +3,26 @@
 # All downloads are volatile. This script does not program SD/NAND/flash.
 set mlkem_component_dir [file dirname [file normalize [info script]]]
 
+connect -url tcp:127.0.0.1:3121
+
+set detected_targets {}
+for {set attempt 0} {$attempt < 40} {incr attempt} {
+    set detected_targets [targets -target-properties]
+    if {[llength $detected_targets] > 0} {
+        break
+    }
+    after 250
+}
+
+puts "=== JTAG visible to launch script ==="
+jtag targets
+
+puts "=== CPUs visible to launch script ==="
+targets
+
+if {[llength $detected_targets] == 0} {
+    error "No targets visible after waiting 10 seconds"
+}
 foreach core {0 1} {
     targets -set -filter "name =~ \"*Cortex-A9*#$core\""
     if {[catch {stop} result] && ![string match -nocase "*already stopped*" $result]} {
