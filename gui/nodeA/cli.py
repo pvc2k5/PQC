@@ -35,10 +35,13 @@ def main(argv: list[str] | None = None) -> int:
     client = None
     try:
         client = BoardClient(args.port, args.baudrate, args.timeout)
-        client.connect()
         if args.command == "ping":
+            # PING is a UART/firmware liveness check only: skip RESET_SESSION,
+            # which also resets the PL accelerator over AXI.
+            client.connect(reset_session=False)
             print(f"Board protocol version {client.ping()}")
         else:
+            client.connect()
             seeds = secrets.token_bytes(64)
             result = client.keygen(seeds)
             if len(result.public_key) != 1184:

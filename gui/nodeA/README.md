@@ -18,6 +18,11 @@ python gui/nodeA/cli.py --port COMx ping
 python gui/nodeA/cli.py --port COMx keygen --public-key-out pk.bin
 ```
 
+`ping` sends PING only (`connect(reset_session=False)`): RESET_SESSION makes
+the firmware soft-reset the PL accelerator over AXI, so a liveness check must
+not depend on the PL. `keygen` still performs the full PING + RESET_SESSION
+handshake.
+
 `keygen` creates 64 fresh seed bytes with Python's `secrets` module, keeps the
 seed out of command output, and writes exactly 1184 public-key bytes to the
 requested file. The CLI supports PING and KEYGEN. The reference Encaps plus
@@ -53,6 +58,8 @@ serial-like fake in tests. It must provide `read`, `write`, and mutable
 
 ## Hardware status
 
-No board test has been completed. The available COM5 and COM6 devices identify
-as Standard Serial over Bluetooth links, not a Node A board UART. Run the CLI
-commands on the actual board port before claiming hardware verification.
+The board UART is the CP210x adapter (COM10 on the development PC; COM5 and
+COM6 are Bluetooth links). `ping` has been verified on COM10 after a JTAG
+download with `my_tool\flash_mlkem.ps1`. KEYGEN and RESET_SESSION are not
+verified: the current bitstream holds the PL AXI interconnect and keygen in
+reset, so the first PL access hangs CPU0 until the next download.

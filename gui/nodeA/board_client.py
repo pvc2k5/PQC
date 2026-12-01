@@ -78,8 +78,13 @@ class BoardClient:
         self._session_id = None
         self._request_lock = threading.RLock()
 
-    def connect(self) -> None:
+    def connect(self, *, reset_session: bool = True) -> None:
         """Open serial and verify firmware with PING then RESET_SESSION.
+
+        Args:
+            reset_session: When false, only PING is sent. RESET_SESSION makes
+                the firmware soft-reset the PL accelerator over AXI, so a
+                plain liveness check should not depend on the PL.
 
         Raises:
             BoardError: If opening the port or either handshake request fails.
@@ -97,7 +102,17 @@ class BoardClient:
                 version = self.ping()
                 if version != 1:
                     raise BoardError(f"unsupported protocol version {version}")
-                self.reset_session()
+                if reset_session:
+                    try:
+                        self.reset_session()
+                    except BoardError as exc:
+                        if "deadline" not in str(exc):
+                            raise
+                        raise BoardError(
+                            "board answered PING but not RESET_SESSION; the "
+                            "firmware is probably stuck on an AXI access to the "
+                            "PL accelerator at 0x40000000 (PL held in reset or "
+                            "not programmed). Re-download before retrying.") from exc
             except BoardError:
                 self.close()
                 raise
