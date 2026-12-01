@@ -34,7 +34,9 @@ set(USER_INCLUDE_DIRECTORIES
 #Example 2: Adding ../../common/helloworld.c will consider the path as relative to this component directory
 #Example 3: Adding ${MY_ENV}/data/helloworld.c are expanded using project-specific environment settings.
 set(USER_COMPILE_SOURCES
-"main.c"
+"drivers/uart_transport.c"
+"drivers/keygen_hw.c"
+"app/protocol.c"
 )
 
 # -----------------------------------------
@@ -131,6 +133,7 @@ set(USER_LINKER_SCRIPT "${CMAKE_SOURCE_DIR}/lscript.ld")
 # Add linker options to be passed, they will be added as extra linker options
 # Example : Adding -s will pass -s to the linker.
 set(USER_LINK_OTHER_FLAGS
+"-Wl,-Map=${CMAKE_BINARY_DIR}/mlkem_ps.map"
 )
 
 # -----------------------------------------
