@@ -1,0 +1,8 @@
+# Local test directories.
+**/test/
+**/tests/
+
+# Python bytecode and cache directories.
+**/__pycache__/
+*.py[cod]
+**/.pytest_cache/
