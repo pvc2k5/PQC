@@ -1,21 +1,41 @@
-# Ignore build output directory
-/build
-/export
+# Generated output in the workspace and all nested components.
+build/
+build_configs/
+export/
+logs/
 
-# Ignore object files and dependent files
-.o
-.d
+# CMake and Ninja generated files.
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+build.ninja
+.ninja_deps
+.ninja_log
+compile_commands.json
+.compile_commands/
 
-#Ignore logs folder and log files
-/logs
-.log
+# Compiler output and temporary files.
+*.o
+*.obj
+*.d
+*.elf
+*.bin
+*.pdi
+*.log
+*.lock
 
-#Ignore lock files
-.lock
+# Language server, Python, and Xilinx caches.
+.cache/
+__pycache__/
+*.pyc
+.Xil/
 
-.bin
-.pdi
+# Local Vitis workspace state. Keep component launch configurations tracked.
 .vitisWorkspace.json
+_ide/.wsdata/
+_ide/workspace_journal*.py
+/_ide/.peers.ini
+/_ide/.vitisPlatformRepo.json
+/_ide/version.ini
 
-_ide/logs
-_ide/.wsdata
+# Keep sources, component definitions, XSA, bitstreams, and PS init scripts.
