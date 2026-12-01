@@ -11,7 +11,8 @@ enable_language(C ASM CXX)
 # Add any compiler definitions, they will be added as extra definitions
 # Example : Adding VERBOSE=1 will pass -DVERBOSE=1 to the compiler.
 set(USER_COMPILE_DEFINITIONS
-""
+"MLK_CONFIG_PARAMETER_SET=768"
+"MLK_CONFIG_NAMESPACE_PREFIX=mlkem768_backend"
 )
 
 # Undefine any previously specified compiler definitions, either built in or provided with a -D option
@@ -27,6 +28,9 @@ set(USER_UNDEFINED_SYMBOLS
 # Example 3: Adding ${CMAKE_SOURCE_DIR}/data/include to add data/include from this project.
 
 set(USER_INCLUDE_DIRECTORIES
+"../../../sw/mlkem/include"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src"
 )
 
 #Add any source below, they will be added as Compile sources.
@@ -37,6 +41,21 @@ set(USER_COMPILE_SOURCES
 "drivers/uart_transport.c"
 "drivers/keygen_hw.c"
 "app/protocol.c"
+"app/session.c"
+"app/command_handler.c"
+"app/firmware_loop.c"
+"app/rng_disabled.c"
+"../../../sw/mlkem/src/kem.c"
+"../../../sw/mlkem/src/kpke.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/compress.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/debug.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/poly.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/poly_k.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/sampling.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/verify.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/fips202/fips202.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/fips202/fips202x4.c"
+"../../../sw/mlkem/third_party/mlkem-native/mlkem/src/fips202/keccakf1600.c"
 )
 
 # -----------------------------------------
