@@ -1,7 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"C:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_platform/ps7_cortexa9_0/standalone_ps7_cortexa9_0/bsp/libsrc/build_configs/exmetadata/cmake_install.cmake"
-	],
-	"Parallel" : false
-}

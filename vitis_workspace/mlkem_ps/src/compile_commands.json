@@ -1,8 +1,0 @@
-[
-{
-  "directory": "C:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_ps/src/.compile_commands",
-  "command": "C:\\AMDDesignTools\\2026.1\\Vitis\\gnu\\aarch32\\nt\\gcc-arm-none-eabi\\bin\\arm-none-eabi-gcc.exe -IC:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_ps/src -isystem C:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_platform/export/mlkem_platform/sw/standalone_ps7_cortexa9_0/include -isystem C:/AMDDesignTools/2026.1/gnu/aarch32/nt/gcc-arm-none-eabi/x86_64-oesdk-mingw32/usr/lib/arm-xilinx-eabi/gcc/arm-xilinx-eabi/13.4.0/include -isystem C:/AMDDesignTools/2026.1/gnu/aarch32/nt/gcc-arm-none-eabi/x86_64-oesdk-mingw32/usr/lib/arm-xilinx-eabi/gcc/arm-xilinx-eabi/13.4.0/include-fixed -isystem C:/AMDDesignTools/2026.1/Vitis/gnu/aarch32/nt/gcc-arm-none-eabi/aarch32-xilinx-eabi/usr/include  -DSDT -mcpu=cortex-a9 -mfpu=vfpv3 -mfloat-abi=hard  -MMD -MP -specs=C:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_platform/export/mlkem_platform/sw/standalone_ps7_cortexa9_0/Xilinx.spec -IC:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_platform/export/mlkem_platform/sw/standalone_ps7_cortexa9_0/include -Wall -Wextra      -O0  -g3     -U__clang__ -o CMakeFiles\\mlkem_ps.elf.dir\\dummy.c.obj -c C:\\FILECUATOI\\Project\\PQC-mlkem\\PQC\\vitis_workspace\\mlkem_ps\\src\\dummy.c",
-  "file": "C:\\FILECUATOI\\Project\\PQC-mlkem\\PQC\\vitis_workspace\\mlkem_ps\\src\\dummy.c",
-  "output": "CMakeFiles\\mlkem_ps.elf.dir\\dummy.c.obj"
-}
-]
