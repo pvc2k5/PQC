@@ -13,7 +13,7 @@
       },
       "autoAttachProcessChildren": false,
       "target": {
-        "targetConnectionId": "Local",
+        "targetConnectionId": "Local_JTAG_3121",
         "peersIniPath": "../../_ide/.peers.ini",
         "context": "zynq"
       },
@@ -32,7 +32,7 @@
         "zynqInitialization": {
           "isFsbl": false,
           "usingFSBL": {
-            "initWithFSBL": true,
+            "initWithFSBL": false,
             "fsblFile": "${workspaceFolder}\\mlkem_platform\\export\\mlkem_platform\\sw\\boot\\fsbl.elf",
             "fsblExitSymbol": "FsblHandoffJtagExit"
           },
