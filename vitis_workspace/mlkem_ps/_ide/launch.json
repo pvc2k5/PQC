@@ -7,9 +7,9 @@
       "name": "mlkem_ps_app_hw_1",
       "debugType": "baremetal-zynq",
       "attachToRunningTargetOptions": {
-        "targetSetupMode": "standalone",
+        "targetSetupMode": "attach",
         "executeScript": true,
-        "scriptPath": ""
+        "scriptPath": "${workspaceFolder}\\mlkem_ps\\launch_mlkem.tcl"
       },
       "autoAttachProcessChildren": false,
       "target": {
@@ -19,7 +19,7 @@
       },
       "pathMap": [],
       "targetSetup": {
-        "resetSystem": true,
+        "resetSystem": false,
         "programDevice": true,
         "partialBitstream": false,
         "skipRevisionCheck": false,
