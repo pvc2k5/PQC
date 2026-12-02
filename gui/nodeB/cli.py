@@ -1,0 +1,113 @@
+"""Node B command line.
+
+    python gui/nodeB/cli.py --port COMx ping
+    python gui/nodeB/cli.py --port COMx self-test
+    python gui/nodeB/cli.py --port COMx bench -n 100
+    python gui/nodeB/cli.py --port COMx run --pk pk.bin --ct ct.bin --packet packet.json
+"""
+import argparse
+import json
+from pathlib import Path
+import statistics
+import sys
+import time
+from cryptography.exceptions import InvalidTag
+from client import BoardError, NodeBClient, decrypt_file, read_public_key
+
+VECTORS = Path(__file__).with_name('acvp_encaps_768.json')
+
+
+def load_vectors():
+    data = json.loads(VECTORS.read_text(encoding='ascii'))
+    encaps = [{k: v if k == 'tcId' else bytes.fromhex(v) for k, v in t.items()} for t in data['encaps']]
+    checks = [(t['tcId'], bytes.fromhex(t['ek']), t['valid']) for t in data['key_checks']]
+    return encaps, checks
+
+
+def self_test(client):
+    """Check all NIST vectors; return (encaps passed, key checks passed)."""
+    encaps, checks = load_vectors()
+    for case in encaps:
+        result = client.encaps(case['ek'], case['m'])
+        if (result.ciphertext, result.shared_secret) != (case['c'], case['k']):
+            raise BoardError(f"NIST tcId {case['tcId']} mismatch")
+    for tc, key, valid in checks:
+        try:
+            client.encaps(key, bytes(32))
+            accepted = True
+        except BoardError as exc:
+            if 'INVALID_PK' not in str(exc):
+                raise
+            accepted = False
+            client.connect()  # the client closes after an error response
+        if accepted != valid:
+            raise BoardError(f'NIST key check tcId {tc} mismatch')
+    return len(encaps), len(checks)
+
+
+def bench(client, count):
+    encaps, _ = load_vectors()
+    board, total = [], []
+    for index in range(count):
+        case = encaps[index % len(encaps)]
+        start = time.perf_counter()
+        result = client.encaps(case['ek'], case['m'])
+        total.append((time.perf_counter() - start) * 1000)
+        if (result.ciphertext, result.shared_secret) != (case['c'], case['k']):
+            raise BoardError('benchmark result mismatch')
+        if result.board_ms is not None:
+            board.append(result.board_ms)
+    print('| Metric | Mean | Median | Min | Max |\n|---|---:|---:|---:|---:|')
+    for name, values in (('Encaps on PS (ms)', board), ('UART round trip (ms)', total)):
+        if values:
+            print(f'| {name} | {statistics.fmean(values):.4f} | {statistics.median(values):.4f} '
+                  f'| {min(values):.4f} | {max(values):.4f} |')
+
+
+def run(client, args):
+    result = client.encaps(read_public_key(args.pk))
+    Path(args.ct).write_bytes(result.ciphertext)
+    print(f'Wrote {args.ct}; send it to Node A.')
+    input(f'Press Enter when {args.packet} from Node A is ready: ')
+    try:
+        print(decrypt_file(args.packet, result.shared_secret))
+    except InvalidTag:
+        raise BoardError('AES-GCM tag rejected; nothing was decrypted') from None
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--port', required=True)
+    parser.add_argument('--baud', type=int, default=115200)
+    commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('ping')
+    commands.add_parser('self-test')
+    commands.add_parser('bench').add_argument('-n', type=int, default=100)
+    handoff = commands.add_parser('run')
+    handoff.add_argument('--pk', default='pk.bin')
+    handoff.add_argument('--ct', default='ct.bin')
+    handoff.add_argument('--packet', default='packet.json')
+    args = parser.parse_args(argv)
+    if args.command == 'bench' and args.n < 1:
+        parser.error('-n must be at least 1')
+    client = NodeBClient(args.port, args.baud)
+    try:
+        client.connect()
+        if args.command == 'ping':
+            print('Node B protocol version', client.ping())
+        elif args.command == 'self-test':
+            print('NIST encaps %d/25, key checks %d/10 PASS' % self_test(client))
+        elif args.command == 'bench':
+            bench(client, args.n)
+        else:
+            run(client, args)
+        return 0
+    except (BoardError, OSError, ValueError) as exc:
+        print('error:', exc, file=sys.stderr)
+        return 1
+    finally:
+        client.close()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
