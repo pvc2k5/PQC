@@ -71,4 +71,4 @@ Bộ kiểm thử app ghi nhận 11/11 PASS ngày 23/11/2026, gồm Unicode, n�
 python apps\receiver_app\test_receiver.py
 ```
 
-Chưa kiểm chứng UART vật lý, hai PC vật lý hoặc Internet/NAT. Giao thức chưa xác thực danh tính đối tác bằng TLS/chứng thư. ACK chưa có MAC riêng. Log không chứa khóa, seed hay bản rõ; nội dung giải mã chỉ hiển thị trên giao diện. Python không bảo đảm xóa mọi bản sao khóa trong bộ nhớ.
+UART vật lý đã kiểm chứng với STM32F405; chưa kiểm chứng hai PC vật lý hoặc Internet/NAT. Giao thức chưa xác thực danh tính đối tác bằng TLS/chứng thư. ACK chưa có MAC riêng. Log không chứa khóa, seed hay bản rõ; nội dung giải mã chỉ hiển thị trên giao diện. Python không bảo đảm xóa mọi bản sao khóa trong bộ nhớ.

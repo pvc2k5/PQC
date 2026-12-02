@@ -54,7 +54,7 @@ Làm theo thứ tự; mỗi bước có tiêu chí đạt rõ ràng.
 | 6. Đúng chuẩn | `board_test.py --port COMx --self-test` | `ACVP Encaps 25/25 PASS` |
 | 7. Toàn luồng | `board_test.py --port COMx --pipeline` | `PIPELINE ... 8/8 PASS` |
 | 8. Đo hiệu năng | `board_test.py --port COMx --bench 100` | Bảng tóm tắt + file `.csv`/`.json` trong `build_artifacts\stm32_encaps\` |
-| 9. Demo một mình | `python apps\receiver_app\app.py` → chọn **STM32 qua UART** → **Bắt đầu nhận** → **Gửi bản tin demo** | Văn bản hiện ở khung phải, thẻ "Encaps thuần trên MCU" có số ms |
+| 9. Demo một mình | `python apps\receiver_app\app.py` → chọn **STM32 qua UART** → **Bắt đầu nhận** → **Gửi bản tin demo** | Văn bản hiện ở khung "Nội dung nhận được", dòng "Encaps thuần trên MCU" có số ms |
 | 10. Ghép với phía gửi | Địa chỉ nhận `0.0.0.0`, phía gửi kết nối tới IP máy bạn (xem [FPGA_INTEGRATION.md](FPGA_INTEGRATION.md)) | Văn bản của phía gửi hiện trên app của bạn |
 
 Ở bước 9, nút **Gửi bản tin demo** đóng vai phía FPGA ngay trên PC của bạn (KeyGen/Decaps bằng thư viện C), còn Encaps đi qua STM32 thật. Nhờ đó bạn demo và đo được phần của mình mà không phải chờ phía FPGA.
