@@ -93,3 +93,11 @@ be bd bc bb ba b9 b8 b7 b6 b5 b4 b3 b2 b1 b0 af ae ad ac ab aa a9 a8 a7 a6 a5 a4
 66 55 58
 ```
 
+
+## Recovery and diagnostics for Task 8
+
+The host client treats a timeout or uncertain response as a failed attempt and clears its session; it does not automatically resend KEYGEN. Reconnect performs PING followed by RESET_SESSION. A successful new KEYGEN replaces the prior firmware session, so a DECAPS request with the old session ID receives `STALE_SESSION`. Reset/reconnect behavior depends on a responsive board.
+
+The current v1 response schema has no PL cycle-count field. RTL documents the cycle counter at AXI CSR `+0x08`, but the PS command handler does not expose it. Do not interpret host roundtrip duration as accelerator cycles. A future matched diagnostic image can read that CSR within the existing keygen operation and report it separately without changing this v1 wire contract; until then, cycle count is unavailable.
+
+Reference-tool calls are bounded by the configured host timeout (30 seconds by default). Missing outputs, a timeout, or a nonzero exit stops the repeated workflow; stale ciphertext/key outputs are removed before invocation so a prior result cannot be reused.

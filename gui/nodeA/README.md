@@ -6,9 +6,19 @@ and RESET_SESSION handshake before use.
 
 ## Setup
 
-Use the existing `mlkem_project` Conda environment and install
-`PQC/gui/nodeA/requirements.txt` if pyserial is not present.
+From `PQC/`, use the `mlkem_project` Conda environment and install runtime and test dependencies:
 
+```powershell
+conda activate mlkem_project
+python -m pip install -r gui/nodeA/requirements.txt
+python -m pip install pytest
+```
+
+The host test harness and reference Encaps executable require a C compiler. Build the tool with CMake and Ninja as shown below. Run host tests with:
+
+```powershell
+python -m pytest -p no:cacheprovider gui/nodeA/tests -m "not hardware" -q
+```
 ## CLI
 
 Run from `PQC/`:
@@ -96,16 +106,13 @@ The client accepts an optional keyword-only `transport_factory` for a
 serial-like fake in tests. It must provide `read`, `write`, and mutable
 `timeout`/`write_timeout` attributes.
 
-## Hardware status
+## Hardware identity and current verification status
 
-The board UART is the CP210x adapter (COM10 on the development PC; COM5 and
-COM6 are Bluetooth links). `ping` has been verified on COM10 after a JTAG
-download with `my_tool\flash_mlkem.ps1`. KEYGEN and RESET_SESSION are not
-verified: the current bitstream holds the PL AXI interconnect and keygen in
-reset, so the first PL access hangs CPU0 until the next download. Because of
-the same block, the KEYGEN-based round trip is unverified on the board. Its
-host-side logic and the reference tool are covered by host tests only.
+The UART adapter is a CP210x. COM10 was the adapter port in earlier development notes; COM5 and COM6 are Bluetooth links. The user confirmed the FPGA is unplugged for the current Task 8 PC-first work. An earlier adapter-only COM10 PING timed out before clarification; with the FPGA disconnected this does not establish firmware liveness or failure. No serial, JTAG, reset, or hardware recovery action was performed after clarification.
 
+The available Vitis platform export is `vitis_workspace/mlkem_platform/hw/mlkem_keygen_uart.xsa` (SHA-256 `54766509BE458E3412499F2F0A492DBCC2EA90AE9C682E2C057E951F56EC4ECA`). Its bitstream is `vitis_workspace/mlkem_platform/hw/sdt/mlkem_keygen_uart.bit` (SHA-256 `7A5DF23843FA0DEA49530AE55E060244F7EFA0106FEAC7592DC96E08EDC68AE9`). These identify the existing export; they do not establish that it matches a corrected design. Vitis 2026.1 is installed. The final PS build is unverified: the bounded generated CMake/Ninja build stalled in `print_build_info` before compilation. Existing ELF/map files were left unchanged. No Vivado project, block design, or generation Tcl was found in the searched `hw`, `vitis`, and `vitis_workspace` trees.
+
+The current firmware protocol v1 does not return the RTL cycle counter at CSR offset `+0x08`. The repeated-roundtrip CLI therefore reports host duration per complete KEYGEN/Encaps/DECAPS attempt, and reports PL keygen cycles as unavailable with a reason; host elapsed time is never presented as a PL cycle measurement. The 100-round hardware run and manual peer workflow remain pending a connected, matching board.
 ## Tkinter application
 
 Launch the desktop workflow from `PQC/` with:
@@ -179,3 +186,34 @@ workflow generation before reading, then discards results if either changed.
 
 A successful host workflow does not establish that the physical PL design is
 operational. The documented board limitation above still applies.
+
+## Repeated roundtrip and recovery
+
+Build the reference tool as above, connect a verified board, then run from `PQC/`:
+
+```powershell
+python gui/nodeA/cli.py --port COM10 roundtrip --reference-tool gui/nodeA/tools/build/reference_encaps.exe --rounds 100
+```
+
+Each completed round prints its session ID, shared-secret match result, host roundtrip seconds, and `pl_keygen_cycles=unavailable`; the summary reports requested/completed rounds and mismatch count. A mismatch returns a failing exit status. A board or reference-tool failure stops the run without resending KEYGEN, and the error reports how many prior rounds completed. Do not pass `--work-dir` unless retaining its generated keys is intended: it contains `expected_key.bin` (a shared secret) as well as the ciphertext and public input.
+
+After a missing reference Encaps response, the GUI remains waiting for peer ciphertext; it cannot manufacture a valid ciphertext. Wait for the peer tool or cancel/disconnect the workflow, then restart with a fresh key pair. If a serial request times out or the connection becomes uncertain, do not retry KEYGEN on that connection. Disconnect/reconnect (or restart the application); connect performs PING and RESET_SESSION and clears host session state. A new successful KEYGEN invalidates the previous firmware session. Reset and reconnect require a functioning board. For corrupted UART input, bad lengths, or tool errors, treat the current attempt as failed and begin a fresh session after the transport is usable. These software paths have host regression coverage; reboot/unplug and 100-round physical recovery have not been exercised in this run.
+
+The GUI's **Export AES packet** action writes the completed version 1 GCM packet JSON off the Tk thread. Share that JSON with the peer only after the UI reports export completion. The peer decrypts with the matching Decaps shared secret and session ID as four-byte little-endian associated data; the PC application does not export that key.
+
+## Peer handoff and reference decryption
+
+For a connected matching board, start the GUI from `PQC/`, export its public key, and give that `pk.bin` plus a 32-byte `m.bin` to the peer running Encaps. The peer returns `ct.bin`; the GUI imports those exact 1088 bytes for the same session. After Decaps completes, choose **Export AES packet** and send the resulting JSON packet to the peer. The reference tool writes `expected_key.bin`, the Encaps shared key, alongside `ct.bin`:
+
+```powershell
+python -c "from pathlib import Path; from secrets import token_bytes; Path('m.bin').write_bytes(token_bytes(32))"
+& gui/nodeA/tools/build/reference_encaps.exe pk.bin m.bin ct.bin expected_key.bin
+```
+
+On the peer, from `PQC/`, decrypt the packet with the key file (the snippet prints the recovered application message, never the key):
+
+```powershell
+python -c "import sys; sys.path.insert(0, 'gui/nodeA'); from aes_service import GcmPacket, decrypt_message; p=GcmPacket.from_json(open('packet.json', encoding='utf-8').read()); print(decrypt_message(open('expected_key.bin','rb').read(), p))"
+```
+
+The peer validates the GCM tag using the session ID embedded in the packet as little-endian associated data. This is the documented future connected-board procedure; this manual exchange has not been executed in the current PC-first run.

@@ -34,4 +34,12 @@ In the original Vivado block design:
 4. Download, run PING, then run both normal and `--modify-ciphertext` round trips.
 5. Configure `NODEA_PORT` and `NODEA_REFERENCE_TOOL`, then run the hardware-marked integration tests. Require both comparisons to pass before marking milestone M3 complete.
 
-The original Vivado project or a corrected replacement XSA with its matching bitstream is needed. Its location has been requested from the user. No SD, NAND or QSPI contents were modified during verification.
+The inspected export has a static reset-wiring fault as described above. The original Vivado project or a corrected replacement XSA with its matching bitstream is needed to repair and verify the design. Its location has been requested from the user. No SD, NAND or QSPI contents were modified during verification.
+
+## Task 8 PC-first status (2026-12-02)
+
+The user confirmed that the FPGA was unplugged during this phase. No UART, JTAG, reset, or physical recovery tests were run after that clarification. An earlier adapter-only COM10 PING timed out before the clarification; with the FPGA disconnected that result does not establish firmware liveness or failure. The physical 100-round run, reboot/unplug recovery, and manual peer AES decryption remain pending.
+
+Existing export identity: XSA `vitis_workspace/mlkem_platform/hw/mlkem_keygen_uart.xsa`, SHA-256 `54766509BE458E3412499F2F0A492DBCC2EA90AE9C682E2C057E951F56EC4ECA`; bitstream `vitis_workspace/mlkem_platform/hw/sdt/mlkem_keygen_uart.bit`, SHA-256 `7A5DF23843FA0DEA49530AE55E060244F7EFA0106FEAC7592DC96E08EDC68AE9`. The XSA is the existing export and is not asserted to match any corrected hardware source. No `.xpr`, `.bd`, or Vivado generation Tcl was found in the searched `hw`, `vitis`, and `vitis_workspace` directories.
+
+A bounded existing PS build attempt stalled in the generated `print_build_info` step before compilation. The prior ELF and map were preserved and are not fresh Task 8 build evidence. Firmware protocol v1 does not expose the RTL cycle counter at AXI `+0x08`; software measurements therefore leave PL cycles unavailable and report host elapsed time separately.
