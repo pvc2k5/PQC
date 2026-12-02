@@ -14,6 +14,7 @@ from controller import (
     StatePayload,
     WorkflowState,
 )
+from aes_service import GcmPacket
 
 
 class NodeAGui:
@@ -27,8 +28,14 @@ class NodeAGui:
         self._poll_after_id = None
         self._session_id = None
         self._public_key = None
+        self._encrypted_packet = None
+        self._packet_session_id = None
+        self._packet_generation = None
+        self._packet_export_serial = 0
+        self._packet_export_pending = False
         self._state = WorkflowState.DISCONNECTED
         self._file_results: queue.SimpleQueue = queue.SimpleQueue()
+        self._packet_export_results: queue.SimpleQueue = queue.SimpleQueue()
         self._import_serial = 0
         self._import_pending = False
         self._build_widgets()
@@ -74,6 +81,10 @@ class NodeAGui:
                                         command=self._import_ciphertext,
                                         state="disabled")
         self.import_button.grid(row=2, column=3, sticky="w", pady=(4, 10))
+        self.export_aes_button = ttk.Button(
+            frame, text="Export AES packet", command=self._export_aes_packet,
+            state="disabled")
+        self.export_aes_button.grid(row=2, column=4, sticky="w", pady=(4, 10))
 
         ttk.Label(frame, text="Status").grid(row=3, column=0, sticky="nw")
         self.status_var = tk.StringVar(value="Disconnected")
@@ -126,6 +137,8 @@ class NodeAGui:
                                  WorkflowState.KEYGEN_RUNNING):
                 self._session_id = None
                 self._public_key = None
+                self._clear_encrypted_packet()
+                self._set_aes_result("")
                 self._import_serial += 1
                 self._import_pending = False
             self.status_var.set(payload.message)
@@ -142,6 +155,13 @@ class NodeAGui:
         elif event.kind == "complete" and isinstance(payload, EncryptedPayload):
             self._session_id = None
             self._public_key = None
+            if (isinstance(payload.packet, GcmPacket) and
+                    payload.packet.session_id == payload.session_id):
+                self._encrypted_packet = payload.packet
+                self._packet_session_id = payload.session_id
+                self._packet_generation = event.generation
+            else:
+                self._clear_encrypted_packet()
             self._set_aes_result(
                 f"AES-256-GCM packet ready for session {payload.session_id}; "
                 "the peer must verify its tag to confirm decryption.")
@@ -184,6 +204,91 @@ class NodeAGui:
             self.status_var.set("Public key exported")
         except OSError as exc:
             self._status_error(f"Could not export public key: {exc}")
+
+    def _export_aes_packet(self) -> None:
+        """Choose a destination and write the current version 1 packet off Tk."""
+        packet = self._encrypted_packet
+        session_id = self._packet_session_id
+        generation = self._packet_generation
+        if not isinstance(packet, GcmPacket) or session_id is None or generation is None:
+            return
+        if self._packet_export_pending:
+            self._status_error("An AES packet export is already in progress")
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Export AES-GCM packet", defaultextension=".json",
+            filetypes=(("JSON files", "*.json"), ("All files", "*.*")))
+        if not path:
+            return
+        current_generation = getattr(self.controller, "generation", None)
+        if (packet is not self._encrypted_packet or
+                session_id != self._packet_session_id or
+                generation != self._packet_generation or
+                generation != current_generation):
+            self._status_error("AES packet export canceled because the workflow changed")
+            self._update_controls()
+            return
+        self._packet_export_serial += 1
+        export_id = self._packet_export_serial
+        self._packet_export_pending = True
+        self.status_var.set("Exporting AES-GCM packet")
+        self._update_controls()
+        worker = threading.Thread(
+            target=self._write_aes_packet_worker,
+            args=(export_id, generation, session_id, path, packet),
+            name="nodea-aes-export", daemon=True)
+        worker.start()
+
+    def _write_aes_packet_worker(self, export_id: int, generation: int,
+                                 session_id: int, path: str,
+                                 packet: GcmPacket) -> None:
+        """Write one immutable packet snapshot and return a UI-thread result.
+
+        Args:
+            export_id: Identifier retained until this physical write completes.
+            generation: Workflow generation associated with the packet.
+            session_id: Session associated with the packet and its AAD.
+            path: User-selected destination path.
+            packet: Immutable version 1 AES packet snapshot.
+        """
+        error = None
+        try:
+            Path(path).write_text(packet.to_json() + "\n", encoding="utf-8")
+        except OSError as exc:
+            error = f"Could not export AES packet: {exc}"
+        self._packet_export_results.put(
+            (export_id, generation, session_id, path, error))
+
+    def _drain_packet_export_results(self) -> None:
+        """Apply packet-file results only while the originating packet is current."""
+        while True:
+            try:
+                export_id, generation, session_id, path, error = (
+                    self._packet_export_results.get_nowait())
+            except queue.Empty:
+                return
+            if export_id != self._packet_export_serial:
+                continue
+            self._packet_export_pending = False
+            current_generation = getattr(self.controller, "generation", None)
+            is_current = (
+                generation == current_generation and
+                generation == self._packet_generation and
+                session_id == self._packet_session_id)
+            if not is_current:
+                pass
+            elif error is not None:
+                self._status_error(error)
+            else:
+                self.status_var.set("AES packet exported")
+                self._append_log(f"AES packet exported to {Path(path).name}")
+            self._update_controls()
+
+    def _clear_encrypted_packet(self) -> None:
+        """Forget the packet while an admitted file write drains normally."""
+        self._encrypted_packet = None
+        self._packet_session_id = None
+        self._packet_generation = None
 
     def _import_ciphertext(self) -> None:
         session_id = self._session_id
@@ -229,7 +334,7 @@ class NodeAGui:
                 import_id, session_id, generation, ciphertext, error = (
                     self._file_results.get_nowait())
             except queue.Empty:
-                return
+                break
             if import_id != self._import_serial:
                 continue
             self._import_pending = False
@@ -248,6 +353,7 @@ class NodeAGui:
             except (ValueError, RuntimeError) as exc:
                 self._status_error(str(exc))
             self._update_controls()
+        self._drain_packet_export_results()
 
     def _update_controls(self) -> None:
         connected = self._state not in (WorkflowState.DISCONNECTED, WorkflowState.ERROR)
@@ -259,6 +365,11 @@ class NodeAGui:
         self.import_button.configure(
             state="normal" if has_key and not self._import_pending and
             self._state is WorkflowState.WAITING_FOR_CIPHERTEXT else "disabled")
+        has_packet = (
+            isinstance(self._encrypted_packet, GcmPacket) and
+            self._packet_generation == getattr(self.controller, "generation", None))
+        self.export_aes_button.configure(
+            state="normal" if has_packet and not self._packet_export_pending else "disabled")
 
     def _append_log(self, message: str) -> None:
         self.event_log.configure(state="normal")
