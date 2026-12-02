@@ -120,11 +120,23 @@ Encaps operation. Import the peer's raw 1088-byte ciphertext file to run
 Decaps for the session that produced that public key. The window keeps serial
 work off the Tk thread and remains responsive while the board responds.
 
-The AES result area currently reports that AES encryption is not configured
-when Decaps succeeds. AES is a separate integration. The UI does not display
+After a complete, successful Decaps response for the active session, the PC
+encrypts the captured message with AES-256-GCM using the 32-byte Decaps shared
+secret. The 12-byte nonce is freshly generated for each packet. The packet
+stores the 16-byte tag separately and binds the little-endian 4-byte session ID
+as associated data. `COMPLETE` means local encryption finished. It does not
+mean a peer received the packet or verified its tag. The UI does not display
 or save key seeds or the Decaps shared secret. Closing the window cancels UI
 polling and returns immediately while transport cleanup continues in the
 background.
+
+The `aes_service` module exposes immutable `GcmPacket` values,
+`encrypt_message(key, message, session_id)`, and
+`decrypt_message(key, packet)`. JSON version 1 uses integer `version` and
+`session_id` fields plus lowercase hex strings for `nonce`, `ciphertext`, and
+`tag`. A peer must use the same associated data and validate the tag before
+using plaintext. `GcmPacket.to_json()` and `GcmPacket.from_json()` provide the
+version 1 serialization boundary.
 
 The Python controller API is available from `gui/nodeA/controller.py`:
 
@@ -154,8 +166,9 @@ ID and public key. Import code must associate ciphertext with that session ID.
 `submit_ciphertext` queues Decaps. `poll_events()` returns immutable events for
 the current generation and discards queued events from cancelled generations.
 
-The optional encryptor callback accepts `(shared_key, message, session_id)` and
-must return an immutable packet. If cancellation happens before callback
+The controller uses AES-256-GCM by default. An optional encryptor callback can
+replace it for integrations and accepts `(shared_key, message, session_id)`;
+it must return an immutable packet. If cancellation happens before encryption
 admission, it is not invoked. Once admitted, it may finish after disconnect or
 shutdown, without blocking the UI. The controller discards its result if the
 workflow was cancelled while it ran.
