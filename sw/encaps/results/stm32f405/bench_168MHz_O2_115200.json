@@ -1,0 +1,63 @@
+{
+  "source": "Serial responses verified by probe.py; hardware identity not independently verified",
+  "started_utc": "2026-12-01T17:54:44.177048+00:00",
+  "finished_utc": "2026-12-01T17:55:24.335791+00:00",
+  "port": "COM5",
+  "port_description": "Silicon Labs CP210x USB to UART Bridge (COM5)",
+  "usb_vid": 4292,
+  "usb_pid": 60000,
+  "board_reported": "STM32F405",
+  "clock_hz": 168000000,
+  "uart_baud": 115200,
+  "firmware_baud": 115200,
+  "optimization": "O2",
+  "entropy": "pc-os-urandom",
+  "acvp_encaps_passed": 25,
+  "pipeline_passed": 8,
+  "pipeline_roles": "KeyGen/Decaps PC; Encaps UART device",
+  "bench_runs": 100,
+  "bench_summary": {
+    "encaps_cycles": {
+      "n": 100,
+      "mean": 1415340.32,
+      "median": 1411099.0,
+      "min": 1410225,
+      "max": 1454530,
+      "stdev": 10804.24248404956
+    },
+    "mcu_ms": {
+      "n": 100,
+      "mean": 8.424644761904762,
+      "median": 8.39939880952381,
+      "min": 8.394196428571428,
+      "max": 8.657916666666667,
+      "stdev": 0.06431096716696177
+    },
+    "roundtrip_ms": {
+      "n": 100,
+      "mean": 300.86108799965587,
+      "median": 300.8648000031826,
+      "min": 300.60869999579154,
+      "max": 301.206899996032,
+      "stdev": 0.09093716161272675
+    },
+    "uart_wire_ms": {
+      "n": 100,
+      "mean": 290.71180555555554,
+      "median": 290.71180555555554,
+      "min": 290.71180555555554,
+      "max": 290.71180555555554,
+      "stdev": 0.0
+    },
+    "pc_encaps_ms": {
+      "n": 100,
+      "mean": 0.06237500085262582,
+      "median": 0.058400000852998346,
+      "min": 0.05229999078437686,
+      "max": 0.11110000195913017,
+      "stdev": 0.011297200650888068
+    }
+  },
+  "arena_peak_bytes": 15904,
+  "status": "PASS"
+}

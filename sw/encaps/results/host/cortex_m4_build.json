@@ -1,0 +1,30 @@
+{
+  "recorded_date": "2026-11-23",
+  "validation": "CROSS-COMPILED ONLY; NOT RUN ON STM32",
+  "profiles": {
+    "f411": {
+      "compiler": "arm-xilinx-eabi-gcc.exe (GCC) 11.2.0",
+      "cpu_hz": 16000000,
+      "uart": "USART2 PA2 TX / PA3 RX, 115200 8N1",
+      "entropy": "PC os.urandom via UART",
+      "arena_capacity": 32768,
+      "reserved_stack": 16384,
+      "elf_sha256": "79f1f81170d28121cae1a467b2ffac6b734258fc650e1b342838a0e8b21828a3",
+      "text_bytes": 11076,
+      "data_bytes": 0,
+      "bss_bytes": 41268
+    },
+    "f405": {
+      "compiler": "arm-xilinx-eabi-gcc.exe (GCC) 11.2.0",
+      "cpu_hz": 16000000,
+      "uart": "USART2 PA2 TX / PA3 RX, 115200 8N1",
+      "entropy": "PC os.urandom via UART",
+      "arena_capacity": 32768,
+      "reserved_stack": 16384,
+      "elf_sha256": "771ade749db67e535c9bd69b61894f3e90c99e938256433d510c2679db8b4b04",
+      "text_bytes": 11076,
+      "data_bytes": 0,
+      "bss_bytes": 41268
+    }
+  }
+}

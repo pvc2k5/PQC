@@ -1,0 +1,16 @@
+{
+  "board_profile": "f405",
+  "compiler": "arm-xilinx-eabi-gcc.exe (GCC) 11.2.0",
+  "cpu_hz": 168000000,
+  "clock_source": "PLL from HSI",
+  "optimization": "O2",
+  "uart": "USART1 PA9 TX / PA10 RX, 115200 8N1",
+  "uart_baud_error_percent": 0.023,
+  "largest_function_stack_bytes": 1448,
+  "entropy": "PC os.urandom via UART",
+  "arena_capacity": 32768,
+  "reserved_stack": 16384,
+  "sizes": "text\t   data\t    bss\t    dec\t    hex\tfilename\n  13764\t      0\t  41268\t  55032\t   d6f8\tbuild_artifacts/stm32_bridge/f405/mlkem_bridge.elf",
+  "elf_sha256": "1699338bf4ed6ad8acb11d9398d0241e90e1bfcb9c4168e99c97d8436ae3c5aa",
+  "validation": "CROSS-COMPILED ONLY; NOT RUN ON STM32"
+}

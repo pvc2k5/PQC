@@ -1,0 +1,8 @@
+{
+  "platform": "Windows host GCC; NOT STM32",
+  "tests_run": 9,
+  "status": "PASS",
+  "arena_peak_bytes": 15904,
+  "hardware_uart_tested": false,
+  "recorded_date": "2026-11-23"
+}

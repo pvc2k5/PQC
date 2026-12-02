@@ -1,0 +1,291 @@
+[
+  {
+    "rename_from": "mlkem\\mlkem_native.c",
+    "rename_to": "mlkem\\mlkem_native.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\mlkem_native_asm.S",
+    "rename_to": "mlkem\\mlkem_native_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\compress.c",
+    "rename_to": "mlkem\\src\\compress.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\debug.c",
+    "rename_to": "mlkem\\src\\debug.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\indcpa.c",
+    "rename_to": "mlkem\\src\\indcpa.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\kem.c",
+    "rename_to": "mlkem\\src\\kem.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\poly.c",
+    "rename_to": "mlkem\\src\\poly.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\poly_k.c",
+    "rename_to": "mlkem\\src\\poly_k.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\sampling.c",
+    "rename_to": "mlkem\\src\\sampling.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\verify.c",
+    "rename_to": "mlkem\\src\\verify.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\fips202.c",
+    "rename_to": "mlkem\\src\\fips202\\fips202.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\fips202x4.c",
+    "rename_to": "mlkem\\src\\fips202\\fips202x4.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\keccakf1600.c",
+    "rename_to": "mlkem\\src\\fips202\\keccakf1600.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccakf1600_round_constants.c",
+    "rename_to": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccakf1600_round_constants.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x1_scalar_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x1_scalar_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x1_v84a_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x1_v84a_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x2_v84a_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x2_v84a_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x4_v8a_scalar_hybrid_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x4_v8a_scalar_hybrid_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x4_v8a_v84a_scalar_hybrid_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\aarch64\\src\\keccak_f1600_x4_v8a_v84a_scalar_hybrid_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccakf1600_round_constants.c",
+    "rename_to": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccakf1600_round_constants.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_mve.c",
+    "rename_to": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_mve.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_mve.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_mve.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_state_extract_bytes_mve.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_state_extract_bytes_mve.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_state_xor_bytes_mve.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\armv81m\\src\\keccak_f1600_x4_state_xor_bytes_mve.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\x86_64\\src\\keccakf1600_constants.c",
+    "rename_to": "mlkem\\src\\fips202\\native\\x86_64\\src\\keccakf1600_constants.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\fips202\\native\\x86_64\\src\\keccak_f1600_x4_avx2_asm.S",
+    "rename_to": "mlkem\\src\\fips202\\native\\x86_64\\src\\keccak_f1600_x4_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\aarch64_zetas.c",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\aarch64_zetas.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_intt_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_intt_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_ntt_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_ntt_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k2_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k2_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k3_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k3_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k4_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k4_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_mulcache_compute_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_mulcache_compute_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_reduce_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_reduce_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_tobytes_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_tobytes_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_tomont_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_poly_tomont_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\mlkem_rej_uniform_aarch64_asm.S",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\mlkem_rej_uniform_aarch64_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\aarch64\\src\\rej_uniform_table.c",
+    "rename_to": "mlkem\\src\\native\\aarch64\\src\\rej_uniform_table.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\ppc64le\\src\\consts.c",
+    "rename_to": "mlkem\\src\\native\\ppc64le\\src\\consts.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\ppc64le\\src\\mlkem_intt_ppc_asm.S",
+    "rename_to": "mlkem\\src\\native\\ppc64le\\src\\mlkem_intt_ppc_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\ppc64le\\src\\mlkem_ntt_ppc_asm.S",
+    "rename_to": "mlkem\\src\\native\\ppc64le\\src\\mlkem_ntt_ppc_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\ppc64le\\src\\mlkem_poly_tomont_ppc_asm.S",
+    "rename_to": "mlkem\\src\\native\\ppc64le\\src\\mlkem_poly_tomont_ppc_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\ppc64le\\src\\mlkem_reduce_ppc_asm.S",
+    "rename_to": "mlkem\\src\\native\\ppc64le\\src\\mlkem_reduce_ppc_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\riscv64\\src\\rv64v_debug.c",
+    "rename_to": "mlkem\\src\\native\\riscv64\\src\\rv64v_debug.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\riscv64\\src\\rv64v_poly.c",
+    "rename_to": "mlkem\\src\\native\\riscv64\\src\\rv64v_poly.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\compress_consts.c",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\compress_consts.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\consts.c",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\consts.c.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_intt_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_intt_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_nttfrombytes_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_nttfrombytes_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_ntttobytes_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_ntttobytes_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_nttunpack_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_nttunpack_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_ntt_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_ntt_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k2_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k2_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k3_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k3_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k4_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_polyvec_basemul_acc_montgomery_cached_k4_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d10_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d10_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d11_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d11_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d4_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d4_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d5_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_compress_d5_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d10_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d10_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d11_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d11_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d4_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d4_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d5_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_decompress_d5_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_mulcache_compute_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_poly_mulcache_compute_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_reduce_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_reduce_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_rej_uniform_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_rej_uniform_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\mlkem_tomont_avx2_asm.S",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\mlkem_tomont_avx2_asm.S.inc"
+  },
+  {
+    "rename_from": "mlkem\\src\\native\\x86_64\\src\\rej_uniform_table.c",
+    "rename_to": "mlkem\\src\\native\\x86_64\\src\\rej_uniform_table.c.inc"
+  },
+  {
+    "include_paths_adjusted": "mlkem\\mlkem_native.c.inc"
+  },
+  {
+    "include_paths_adjusted": "mlkem\\mlkem_native_asm.S.inc"
+  },
+  {
+    "include_paths_adjusted": "mlkem\\src\\common.h"
+  },
+  {
+    "configuration": "mlkem/mlkem_native_config.h",
+    "original": "mlkem/mlkem_native_config.original.h.txt"
+  },
+  {
+    "date": "2026-10-17",
+    "change": "Project naming refactor only: custom allocator header mlkem_workspace.h; functions mlkem_workspace_*; namespace mlkem_native_backend. Integrated SHA256 manifest refreshed. No crypto algorithm changes."
+  }
+]

@@ -1,0 +1,28 @@
+# File sinh boi compiler va cong cu kiem thu
+/build_artifacts/
+/src/mlkem_acvp_vectors.h
+/MANIFEST_SHA256.json
+__pycache__/
+*.py[cod]
+*.o
+*.obj
+*.dll
+*.exe
+*.elf
+*.hex
+*.bin
+*.map
+*.su
+*.log
+*.zip
+
+# Moi truong va cau hinh cuc bo
+.venv/
+venv/
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+Thumbs.db
+.DS_Store

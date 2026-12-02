@@ -1,0 +1,29 @@
+{
+  "muc_dich": "Doi chieu HKDF, AAD, AES-256-GCM va khung TCP giua phia FPGA va phia nhan",
+  "canh_bao": "Dau vao co dinh chi de kiem thu; phien that phai dung ss tu Decaps va nonce ngau nhien",
+  "input": {
+    "ss_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "session": "00112233445566778899aabbccddeeff",
+    "nonce_hex": "a0a1a2a3a4a5a6a7a8a9aaab",
+    "plaintext_utf8": "Xin chào từ phía FPGA! ML-KEM-768 + AES-256-GCM",
+    "plaintext_hex": "58696e206368c3a06f2074e1bbab207068c3ad61204650474121204d4c2d4b454d2d373638202b204145532d3235362d47434d"
+  },
+  "hkdf_sha256": {
+    "ikm": "ss (32 byte)",
+    "salt_hex": "00112233445566778899aabbccddeeff",
+    "info_ascii": "MLKEM-BRIDGE/1 AES-256-GCM",
+    "length": 32,
+    "okm_aes_key_hex": "8c56cd040f4a1cd0cf36ed104b7de129a93fca51834ed6e4ed1a9884a115c0f5"
+  },
+  "aes_256_gcm": {
+    "aad_ascii": "MLKEM-BRIDGE/1|00112233445566778899aabbccddeeff|text|0",
+    "ciphertext_hex": "2c57152af89a9616b9808f34215d3b28df4c88f19d5f72ba1a0fb483c957403d24edd80517d00ccedec44d304d7b3b6db38ef1",
+    "tag_hex": "81312b058408555c3a9354eb1cd91dab",
+    "ciphertext_with_tag_base64": "LFcVKvialha5gI80IV07KN9MiPGdX3K6Gg+0g8lXQD0k7dgFF9AMzt7ETTBNeztts47xgTErBYQIVVw6k1TrHNkdqw=="
+  },
+  "tcp": {
+    "json": "{\"v\":1,\"type\":\"encrypted_text\",\"session\":\"00112233445566778899aabbccddeeff\",\"seq\":0,\"nonce\":\"oKGio6Slpqeoqaqr\",\"ciphertext\":\"LFcVKvialha5gI80IV07KN9MiPGdX3K6Gg+0g8lXQD0k7dgFF9AMzt7ETTBNeztts47xgTErBYQIVVw6k1TrHNkdqw==\"}",
+    "length_prefix_hex": "000000db",
+    "frame_hex": "000000db7b2276223a312c2274797065223a22656e637279707465645f74657874222c2273657373696f6e223a223030313132323333343435353636373738383939616162626363646465656666222c22736571223a302c226e6f6e6365223a226f4b47696f36536c7071656f71617172222c2263697068657274657874223a224c4663564b7669616c68613567493830495630374b4e394d6950476458334b3647672b3067386c585144306b376467464639414d7a7437455454424e657a7474733437786754457242595149565677366b315472484e6b6471773d3d227d"
+  }
+}

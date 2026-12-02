@@ -1,0 +1,15 @@
+{
+  "backend": "mlkem-native v2.0.0 portable C, custom arena",
+  "platform": "host Windows GCC, NOT ARM",
+  "acvp_counts": {
+    "keygen": 25,
+    "encaps": 25,
+    "decaps": 10,
+    "pkcheck": 10,
+    "skcheck": 10
+  },
+  "implicit_rejection": "PASS vs hashlib SHAKE256(z||c_bad)",
+  "arena_peak_bytes": 19232,
+  "status": "PASS",
+  "recorded_date": "2026-11-23"
+}
