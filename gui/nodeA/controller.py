@@ -6,6 +6,7 @@ import secrets
 import threading
 from typing import Callable
 
+from aes_service import encrypt_message
 from board_client import CIPHERTEXT_SIZE, PUBLIC_KEY_SIZE, SEED_SIZE, SHARED_SECRET_SIZE, BoardClient
 
 
@@ -82,11 +83,11 @@ class SessionPayload:
 
 @dataclass(frozen=True)
 class EncryptedPayload:
-    """Session ID and immutable packet returned by the optional encryptor.
+    """Session ID and immutable packet returned by local AES-GCM encryption.
 
     Args:
         session_id: Board session identifier used by the encryptor.
-        packet: Immutable result returned by the injected encryption callback.
+        packet: Immutable AES-GCM packet associated with this session.
     """
     session_id: int
     packet: object
@@ -125,8 +126,9 @@ class NodeAController:
             arguments. It returns an object implementing BoardClient methods.
         seed_provider: Callable returning random bytes for a requested length.
         encryptor: Optional callback accepting shared key, message and session.
-            It must return an immutable packet. Once admitted, the callback may
-            finish after disconnect or shutdown, but its stale result is discarded.
+            When omitted, AES-256-GCM encryption is used. It must return an
+            immutable packet. Once admitted, it may finish after disconnect or
+            shutdown, but its stale result is discarded.
     """
 
     def __init__(self, board_factory: Callable = BoardClient,
@@ -134,7 +136,7 @@ class NodeAController:
                  encryptor: Callable[[bytes, str, int], object] | None = None):
         self._board_factory = board_factory
         self._seed_provider = seed_provider
-        self._encryptor = encryptor
+        self._encryptor = encryptor if encryptor is not None else encrypt_message
         self._work: queue.Queue = queue.Queue()
         self._worker = threading.Thread(target=self._worker_loop,
                                         name="nodea-serial", daemon=True)
@@ -404,16 +406,6 @@ class NodeAController:
             with self._lock:
                 if not self._current_locked(generation):
                     return
-            if self._encryptor is None:
-                with self._lock:
-                    if not self._current_locked(generation):
-                        return
-                    self._clear_workflow_locked()
-                    self._generation += 1
-                    self._set_state_locked(WorkflowState.READY,
-                        "Decapsulation completed. AES encryption is not configured.")
-                    self._publish_locked("decaps_complete", SessionPayload(session_id))
-                return
             if not self._admit_encryptor(generation):
                 return
             packet = self._encryptor(key, message, session_id)

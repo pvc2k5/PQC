@@ -11,7 +11,6 @@ from controller import (
     EncryptedPayload,
     ErrorPayload,
     KeygenPayload,
-    SessionPayload,
     StatePayload,
     WorkflowState,
 )
@@ -140,17 +139,13 @@ class NodeAGui:
             self._public_key = bytes(payload.public_key)
             self._append_log(f"KeyGen completed for session {payload.session_id}")
             self._update_controls()
-        elif event.kind == "decaps_complete" and isinstance(payload, SessionPayload):
-            self._session_id = None
-            self._public_key = None
-            self._set_aes_result("Decapsulation completed. AES encryption is not configured.")
-            self._append_log(f"Decapsulation completed for session {payload.session_id}")
-            self._update_controls()
         elif event.kind == "complete" and isinstance(payload, EncryptedPayload):
             self._session_id = None
             self._public_key = None
-            self._set_aes_result(f"Encrypted packet ready for session {payload.session_id}")
-            self._append_log(f"Local encryption completed for session {payload.session_id}")
+            self._set_aes_result(
+                f"AES-256-GCM packet ready for session {payload.session_id}; "
+                "the peer must verify its tag to confirm decryption.")
+            self._append_log(f"Local AES-256-GCM encryption completed for session {payload.session_id}")
             self._update_controls()
         elif event.kind == "error" and isinstance(payload, ErrorPayload):
             self._session_id = None
