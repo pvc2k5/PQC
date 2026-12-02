@@ -8,11 +8,15 @@ import sys
 from board_client import (
     PUBLIC_KEY_SIZE,
     SEED_SIZE,
-    SHARED_SECRET_SIZE,
     BoardClient,
     BoardError,
 )
-from roundtrip import DEFAULT_TOOL_TIMEOUT_S, RoundtripError, run_roundtrip
+from roundtrip import (
+    DEFAULT_TOOL_TIMEOUT_S,
+    RoundtripError,
+    RepeatedRoundtripError,
+    run_repeated_roundtrips,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -41,6 +45,8 @@ def _parser() -> argparse.ArgumentParser:
     roundtrip.add_argument("--tool-timeout", type=float,
                            default=DEFAULT_TOOL_TIMEOUT_S,
                            help="Reference tool deadline in seconds")
+    roundtrip.add_argument("--rounds", type=int, default=1,
+                           help="Consecutive complete rounds (use 100 for the board repeatability run)")
     return parser
 
 
@@ -97,10 +103,31 @@ def _validate_roundtrip_args(args: argparse.Namespace) -> None:
         raise RoundtripError(f"reference tool not found: {tool}")
     if not math.isfinite(args.tool_timeout) or args.tool_timeout <= 0:
         raise RoundtripError("--tool-timeout must be finite and positive")
+    if isinstance(args.rounds, bool) or not isinstance(args.rounds, int) or args.rounds <= 0:
+        raise RoundtripError("--rounds must be a positive integer")
+
+
+def _print_repeat_result(result) -> None:
+    """Print non-secret per-round measurements and an aggregate summary.
+
+    Args:
+        result: Repeated-round summary containing no key bytes.
+    """
+    for sample in result.samples:
+        comparison = "MATCH" if sample.matched else "MISMATCH"
+        print(f"Round {sample.round_index}/{result.requested_rounds}: "
+              f"session={sample.session_id}, {comparison}, "
+              f"host_roundtrip_seconds={sample.host_duration_s:.6f}, "
+              "pl_keygen_cycles=unavailable")
+    print(f"Completed rounds: {result.completed_rounds}/{result.requested_rounds}; "
+          f"mismatches={result.mismatch_count}; "
+          f"host_roundtrip_total_seconds={result.total_host_duration_s:.6f}")
+    if result.samples:
+        print(f"PL cycle telemetry unavailable: {result.samples[0].cycle_count_reason}")
 
 
 def _run_roundtrip(client: BoardClient, args: argparse.Namespace) -> None:
-    """Run the reference-encapsulation round trip over one board connection.
+    """Run consecutive reference-encapsulation round trips on one connection.
 
     Key bytes are never printed.
 
@@ -111,23 +138,24 @@ def _run_roundtrip(client: BoardClient, args: argparse.Namespace) -> None:
             the tool deadline in seconds.
 
     Raises:
-        RoundtripError: If the round trip fails or the shared secrets do not match.
+        RoundtripError: If any completed round mismatches or a round fails.
         BoardError: If the board request fails.
     """
     work_dir = Path(args.work_dir) if args.work_dir else None
     client.connect()
-    result = run_roundtrip(client, [args.reference_tool],
-                           modify=args.modify_ciphertext,
-                           work_dir=work_dir, tool_timeout_s=args.tool_timeout)
-    if not result.matched:
+    try:
+        result = run_repeated_roundtrips(
+            client, [args.reference_tool], rounds=args.rounds,
+            modify=args.modify_ciphertext, work_dir=work_dir,
+            tool_timeout_s=args.tool_timeout)
+    except RepeatedRoundtripError as exc:
+        _print_repeat_result(exc.result)
+        raise
+    _print_repeat_result(result)
+    if result.mismatch_count:
         raise RoundtripError(
-            f"shared secrets do not match for session {result.session_id}")
-    if result.modified_ciphertext:
-        print(f"Round trip succeeded for session {result.session_id}: "
-              f"{SHARED_SECRET_SIZE} implicit-rejection key bytes match")
-    else:
-        print(f"Round trip succeeded for session {result.session_id}: "
-              f"{SHARED_SECRET_SIZE} shared-secret bytes match")
+            f"{result.mismatch_count} shared-secret mismatch(es) across "
+            f"{result.completed_rounds} completed round(s)")
 
 
 def main(argv: list[str] | None = None) -> int:

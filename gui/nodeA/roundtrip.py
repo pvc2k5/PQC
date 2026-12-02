@@ -11,6 +11,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import tempfile
+import time
 from typing import Callable, Sequence
 
 from board_client import (
@@ -18,6 +19,7 @@ from board_client import (
     PUBLIC_KEY_SIZE,
     SEED_SIZE,
     SHARED_SECRET_SIZE,
+    BoardError,
 )
 
 MESSAGE_SIZE = 32
@@ -26,10 +28,69 @@ Z_SIZE = 32
 DEFAULT_TOOL_TIMEOUT_S = 30.0
 MODIFIED_BYTE_INDEX = 17
 MODIFIED_BIT_MASK = 0x80
+PL_CYCLE_COUNT_UNAVAILABLE_REASON = (
+    "version 1 UART responses do not expose the PL CYCLE_COUNT register at +0x08")
 
 
 class RoundtripError(Exception):
     """Reference tool, file, or board output failure during a round trip."""
+
+
+@dataclass(frozen=True)
+class RoundtripMeasurement:
+    """One successful host round-trip attempt with separate cycle telemetry.
+
+    Args:
+        round_index: One-based position in the repeated run.
+        session_id: Board session used for this attempt.
+        matched: True if the board shared secret matched the reference output.
+        host_duration_s: Wall-clock time for one complete host round trip.
+        pl_cycle_count: PL KeyGen cycle count when board telemetry is available.
+        cycle_count_reason: Explanation when the PL cycle count is unavailable.
+    """
+
+    round_index: int
+    session_id: int
+    matched: bool
+    host_duration_s: float
+    pl_cycle_count: int | None
+    cycle_count_reason: str | None
+
+
+@dataclass(frozen=True)
+class RepeatedRoundtripResult:
+    """Measurements completed before a repeated run returned or stopped.
+
+    Args:
+        requested_rounds: Number of rounds requested by the caller.
+        samples: Completed attempts, containing no key material.
+    """
+
+    requested_rounds: int
+    samples: tuple[RoundtripMeasurement, ...]
+
+    @property
+    def completed_rounds(self) -> int:
+        """Return the number of attempts that reached a Decaps result."""
+        return len(self.samples)
+
+    @property
+    def mismatch_count(self) -> int:
+        """Return the number of completed rounds with unequal shared secrets."""
+        return sum(not sample.matched for sample in self.samples)
+
+    @property
+    def total_host_duration_s(self) -> float:
+        """Return the sum of measured per-round host durations in seconds."""
+        return sum(sample.host_duration_s for sample in self.samples)
+
+
+class RepeatedRoundtripError(RoundtripError):
+    """A board or reference-tool failure that stopped a repeated run."""
+
+    def __init__(self, message: str, result: RepeatedRoundtripResult):
+        super().__init__(message)
+        self.result = result
 
 
 @dataclass(frozen=True)
@@ -45,6 +106,57 @@ class RoundtripResult:
     session_id: int
     modified_ciphertext: bool
     matched: bool
+
+
+def run_repeated_roundtrips(
+        client, tool_command: Sequence[str], *, rounds: int = 100,
+        modify: bool = False,
+        seed_provider: Callable[[int], bytes] = secrets.token_bytes,
+        work_dir: Path | None = None,
+        tool_timeout_s: float = DEFAULT_TOOL_TIMEOUT_S,
+        ) -> RepeatedRoundtripResult:
+    """Run consecutive KEYGEN/Encaps/DECAPS checks without retrying failures.
+
+    Args:
+        client: Connected board client with keygen and decaps operations.
+        tool_command: Program and fixed leading arguments for the reference tool.
+        rounds: Positive number of complete attempts to run.
+        modify: Whether each attempt checks implicit rejection instead.
+        seed_provider: Source for each round's 64 seed and 32 message bytes.
+        work_dir: Optional root for per-round tool files.
+        tool_timeout_s: Deadline for each reference tool invocation in seconds.
+
+    Returns:
+        Per-round host timing and shared-secret comparison results. PL cycles
+        are None because protocol version 1 has no cycle-count diagnostic.
+
+    Raises:
+        ValueError: If rounds is not a positive integer.
+        RepeatedRoundtripError: If one attempt fails due to a board or tool
+            error. Its result contains every completed prior measurement.
+    """
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds <= 0:
+        raise ValueError("rounds must be a positive integer")
+
+    samples = []
+    for round_index in range(1, rounds + 1):
+        iteration_dir = Path(work_dir) / f"round-{round_index:04d}" if work_dir else None
+        started = time.perf_counter()
+        try:
+            result = run_roundtrip(
+                client, tool_command, modify=modify,
+                seed_provider=seed_provider, work_dir=iteration_dir,
+                tool_timeout_s=tool_timeout_s)
+        except (BoardError, RoundtripError, OSError, ValueError) as exc:
+            partial = RepeatedRoundtripResult(rounds, tuple(samples))
+            raise RepeatedRoundtripError(
+                f"repeated run stopped at round {round_index} after "
+                f"{partial.completed_rounds} completed rounds: {exc}", partial) from exc
+        elapsed = time.perf_counter() - started
+        samples.append(RoundtripMeasurement(
+            round_index, result.session_id, result.matched, elapsed, None,
+            PL_CYCLE_COUNT_UNAVAILABLE_REASON))
+    return RepeatedRoundtripResult(rounds, tuple(samples))
 
 
 def _require_length(value: bytes, expected: int, name: str) -> None:
