@@ -105,3 +105,64 @@ verified: the current bitstream holds the PL AXI interconnect and keygen in
 reset, so the first PL access hangs CPU0 until the next download. Because of
 the same block, the KEYGEN-based round trip is unverified on the board. Its
 host-side logic and the reference tool are covered by host tests only.
+
+## Tkinter application
+
+Launch the desktop workflow from `PQC/` with:
+
+```powershell
+python gui/nodeA/main.py
+```
+
+Choose the serial port and baud rate, connect, enter the message, then select
+**Start KeyGen**. Export the generated 1184-byte public key for the peer's
+Encaps operation. Import the peer's raw 1088-byte ciphertext file to run
+Decaps for the session that produced that public key. The window keeps serial
+work off the Tk thread and remains responsive while the board responds.
+
+The AES result area currently reports that AES encryption is not configured
+when Decaps succeeds. AES is a separate integration. The UI does not display
+or save key seeds or the Decaps shared secret. Closing the window cancels UI
+polling and returns immediately while transport cleanup continues in the
+background.
+
+The Python controller API is available from `gui/nodeA/controller.py`:
+
+```python
+from controller import NodeAController, WorkflowState
+
+controller = NodeAController()
+
+
+def handle_ui_event(event):
+    if event.kind == "state" and event.payload.state is WorkflowState.READY:
+        controller.start("message snapshot")
+    elif event.kind == "keygen_complete":
+        session_id = event.payload.session_id
+        # After peer Encaps completes, submit its matching ciphertext bytes.
+        controller.submit_ciphertext(session_id, ciphertext_bytes)
+
+
+controller.connect("COM10", 115200)
+# Poll controller.poll_events() on the UI thread and pass each event to the handler.
+```
+
+`connect` queues the serial handshake and returns immediately. The caller must
+wait for a `state` event carrying `WorkflowState.READY` before calling `start`.
+`start` snapshots the message and publishes `keygen_complete` with the session
+ID and public key. Import code must associate ciphertext with that session ID.
+`submit_ciphertext` queues Decaps. `poll_events()` returns immutable events for
+the current generation and discards queued events from cancelled generations.
+
+The optional encryptor callback accepts `(shared_key, message, session_id)` and
+must return an immutable packet. If cancellation happens before callback
+admission, it is not invoked. Once admitted, it may finish after disconnect or
+shutdown, without blocking the UI. The controller discards its result if the
+workflow was cancelled while it ran.
+
+The GUI reads no more than 1089 bytes from an imported ciphertext file, and
+file reads run off the Tk thread. It captures the session ID and local
+workflow generation before reading, then discards results if either changed.
+
+A successful host workflow does not establish that the physical PL design is
+operational. The documented board limitation above still applies.
