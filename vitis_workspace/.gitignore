@@ -38,4 +38,5 @@ _ide/workspace_journal*.py
 /_ide/.vitisPlatformRepo.json
 /_ide/version.ini
 
-# Keep sources, component definitions, XSA, bitstreams, and PS init scripts.
+# Generated Lopper workspace
+/.rigel_lopper/

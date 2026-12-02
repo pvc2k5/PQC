@@ -6,3 +6,6 @@
 **/__pycache__/
 *.py[cod]
 **/.pytest_cache/
+
+# Local Node A binary artifacts
+/nodeA/bin/
