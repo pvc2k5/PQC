@@ -1,4 +1,5 @@
 """Server TCP của Node B: khóa công khai, Encaps, gói AES và kết quả."""
+import hashlib
 import socket
 import threading
 from typing import Callable
@@ -104,15 +105,25 @@ class PeerServer:
                                               timeout_s=self._timeout_s)
         self._emit("public_key", session_id=session_id, source=source)
         result = self._encaps(public_key)
-        self._emit("encaps", session_id=session_id, board_ms=result.board_ms)
-        peer.send_ciphertext(connection, session_id, result.ciphertext)
-        _, packet = peer.receive(connection, peer.TYPE_AES_PACKET, session_id, self._timeout_s)
+        fingerprint = hashlib.sha256(result.shared_secret).hexdigest()
+        self._emit("encaps", session_id=session_id, board_ms=result.board_ms,
+                   fingerprint=fingerprint, shared_secret=bytes(result.shared_secret))
+        peer.send_ciphertext(connection, session_id, result.ciphertext, fingerprint)
+        _, payload = peer.receive(connection, peer.TYPE_AES_PACKET, session_id, self._timeout_s)
+        packet, peer_fingerprint = payload
+        if peer_fingerprint != fingerprint:
+            peer.send_result(connection, session_id, peer.STATUS_REJECTED, fingerprint)
+            self._emit("mismatch", session_id=session_id, fingerprint=fingerprint,
+                       peer_fingerprint=peer_fingerprint)
+            return
         try:
             text = decrypt_message(result.shared_secret, packet)
         except (InvalidTag, UnicodeDecodeError):
-            peer.send_result(connection, session_id, peer.STATUS_REJECTED)
-            self._emit("rejected", session_id=session_id)
+            peer.send_result(connection, session_id, peer.STATUS_REJECTED, fingerprint)
+            self._emit("rejected", session_id=session_id, fingerprint=fingerprint,
+                       peer_fingerprint=peer_fingerprint)
             return
         self._emit("plaintext", session_id=session_id, text=text)
-        peer.send_result(connection, session_id, peer.STATUS_VERIFIED)
-        self._emit("acknowledged", session_id=session_id)
+        peer.send_result(connection, session_id, peer.STATUS_VERIFIED, fingerprint)
+        self._emit("acknowledged", session_id=session_id, fingerprint=fingerprint,
+                   peer_fingerprint=peer_fingerprint)

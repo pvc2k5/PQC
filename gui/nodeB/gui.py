@@ -2,6 +2,7 @@
 import queue
 import threading
 import tkinter as tk
+from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, ttk
 from cryptography.exceptions import InvalidTag
@@ -19,6 +20,8 @@ class NodeBApp:
         self.server = None
         self.peer_events = queue.Queue()
         self.events = queue.Queue()
+        self._active_session_id = None
+        self._debug_secret = None
         self.port = tk.StringVar()
         self.status = tk.StringVar(value='Chưa kết nối')
         self.timing = tk.StringVar(value='Encaps trên board: —')
@@ -45,7 +48,9 @@ class NodeBApp:
         self.output = tk.Text(frame, height=8, wrap='word', state='disabled')
         self.output.grid(row=3, column=0, columnspan=3, sticky='nsew', pady=8)
         self._build_peer_row(frame)
-        ttk.Label(frame, textvariable=self.status).grid(row=5, column=0, columnspan=3, sticky='w')
+        self.history = tk.Text(frame, height=5, wrap='word', state='disabled')
+        self.history.grid(row=5, column=0, columnspan=3, sticky='nsew', pady=(0, 6))
+        ttk.Label(frame, textvariable=self.status).grid(row=6, column=0, columnspan=3, sticky='w')
         self.refresh_ports()
         self._update()
         root.after(80, self._poll)
@@ -64,6 +69,13 @@ class NodeBApp:
         self.listen_btn.pack(side='left', padx=(0, 6))
         self.stop_btn = ttk.Button(row, text='Dừng', command=self.stop_server)
         self.stop_btn.pack(side='left')
+        self.debug_secret_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text='Show derived key (debug)',
+                        variable=self.debug_secret_var,
+                        command=self._update_debug_secret).pack(side='left', padx=(8, 0))
+        self.debug_secret_label = ttk.Label(parent, text='Debug logs can decrypt this session')
+        self.debug_secret_label.grid(row=7, column=0, columnspan=3, sticky='w')
+        self.debug_secret_label.grid_remove()
 
     def start_server(self):
         """Phục vụ Node A bằng board đang kết nối."""
@@ -90,22 +102,57 @@ class NodeBApp:
         self.peer_events.put((kind, data))
 
     def _handle_peer(self, kind, data):
+        session_id = data.get('session_id')
+        if (kind != 'public_key' and session_id is not None and
+                session_id != self._active_session_id):
+            return
         if kind == 'public_key':
+            self._active_session_id = data['session_id']
+            self._debug_secret = None
+            self._clear_debug_secret()
             self._show('')
             self.status.set(f"Đã nhận khóa công khai từ {data['source']}, đang chạy Encaps")
+            self._append_history('Received public key', data['session_id'])
         elif kind == 'encaps':
             if data['board_ms'] is not None:
                 self.timing.set(f"Encaps trên board: {data['board_ms']:.3f} ms")
             self.status.set('Đã gửi ciphertext, chờ gói AES')
+            if self.debug_secret_var.get() and len(data['shared_secret']) == 32:
+                self._debug_secret = (data['session_id'], bytes(data['shared_secret']))
+                self._update_debug_secret()
+            self._append_history(
+                f"Encaps complete; shared-secret fingerprint {data['fingerprint']}",
+                data['session_id'])
         elif kind == 'plaintext':
             self._show(data['text'])
             self.status.set('GCM hợp lệ, đã giải mã')
+            self._append_history('Plaintext authenticated', data['session_id'])
         elif kind == 'acknowledged':
+            self._active_session_id = None
             self.status.set('GCM hợp lệ, đã giải mã và báo cho Node A')
+            self._append_history('Shared-secret fingerprint MATCH; Node A verified',
+                                 data['session_id'])
+            self._clear_debug_secret()
         elif kind == 'rejected':
+            self._active_session_id = None
             self._show('')
             self.status.set('Từ chối: tag AES-GCM không hợp lệ')
+            self._append_history('AES-GCM rejected; shared-secret fingerprints MATCH',
+                                 data['session_id'])
+            self._clear_debug_secret()
+        elif kind == 'mismatch':
+            self._active_session_id = None
+            self._show('')
+            self.status.set('Shared-secret fingerprint MISMATCH; packet rejected')
+            self._append_history(
+                f"Shared-secret fingerprint MISMATCH (Node A {data['peer_fingerprint']})",
+                data['session_id'])
+            self._clear_debug_secret()
         elif kind == 'error':
+            self._append_history(f"Peer error: {data['message']}",
+                                 data.get('session_id', self._active_session_id))
+            self._active_session_id = None
+            self._clear_debug_secret()
             self.status.set(f"Lỗi: {data['message']}")
             if self.client is not None and not self.client.connected:
                 self.client = None
@@ -113,7 +160,32 @@ class NodeBApp:
                 self.status.set(f"Lỗi board: {data['message']}. Hãy kết nối lại.")
         elif kind == 'stopped':
             self.server = None
+            self._active_session_id = None
+            self._clear_debug_secret()
             self._update()
+
+    def _update_debug_secret(self):
+        if (self.debug_secret_var.get() and self._debug_secret is not None and
+                self._debug_secret[0] == self._active_session_id):
+            self.debug_secret_label.configure(
+                text=f"WARNING: debug logs can decrypt this session. Derived key: "
+                     f"{self._debug_secret[1].hex()}")
+            self.debug_secret_label.grid()
+        else:
+            self._clear_debug_secret()
+
+    def _clear_debug_secret(self):
+        self._debug_secret = None
+        self.debug_secret_label.configure(text='Debug logs can decrypt this session')
+        self.debug_secret_label.grid_remove()
+
+    def _append_history(self, message, session_id=None):
+        timestamp = datetime.now().astimezone().isoformat(timespec='seconds')
+        marker = f' [session {session_id}]' if session_id is not None else ''
+        self.history.configure(state='normal')
+        self.history.insert('end', f'[{timestamp}]{marker} {message}\n')
+        self.history.see('end')
+        self.history.configure(state='disabled')
 
     def refresh_ports(self):
         ports = list(list_ports.comports())

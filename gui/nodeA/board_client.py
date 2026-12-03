@@ -29,6 +29,7 @@ CIPHERTEXT_SIZE = 1088
 SHARED_SECRET_SIZE = 32
 UINT32_MAX = 0xFFFFFFFF
 READ_CHUNK_SIZE = 1
+READ_POLL_S = 0.1
 
 
 class BoardError(Exception):
@@ -216,6 +217,19 @@ class BoardClient:
         self._transport.timeout = remaining
         self._transport.write_timeout = remaining
 
+    def _set_read_timeout(self, remaining: float) -> None:
+        """Bound one read without reconfiguring the port for every byte.
+
+        Each assignment reconfigures a Windows COM port, which takes about
+        10 ms on a CP210x. The caller still enforces the absolute deadline.
+
+        Args:
+            remaining: Seconds left before the request deadline.
+        """
+        value = min(remaining, READ_POLL_S)
+        if self._transport.timeout != value:
+            self._transport.timeout = value
+
     def _request(self, command: int, payload: bytes) -> bytes:
         with self._request_lock:
             return self._request_locked(command, payload)
@@ -237,7 +251,7 @@ class BoardClient:
                 sent += count
                 self._remaining(deadline)
             while True:
-                self._set_timeout(self._remaining(deadline))
+                self._set_read_timeout(self._remaining(deadline))
                 data = self._transport.read(READ_CHUNK_SIZE)
                 self._remaining(deadline)
                 if not data:
