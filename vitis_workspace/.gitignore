@@ -1,0 +1,42 @@
+# Generated output in the workspace and all nested components.
+build/
+build_configs/
+export/
+logs/
+
+# CMake and Ninja generated files.
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+build.ninja
+.ninja_deps
+.ninja_log
+compile_commands.json
+.compile_commands/
+
+# Compiler output and temporary files.
+*.o
+*.obj
+*.d
+*.elf
+*.bin
+*.pdi
+*.log
+*.lock
+
+# Language server, Python, and Xilinx caches.
+.cache/
+__pycache__/
+*.pyc
+.Xil/
+
+# Local Vitis workspace state. Keep component launch configurations tracked.
+.vitisWorkspace.json
+_ide/.wsdata/
+_ide/workspace_journal*.py
+/_ide/.peers.ini
+/_ide/.vitisPlatformRepo.json
+/_ide/version.ini
+
+# Generated Lopper workspace
+/.rigel_lopper/

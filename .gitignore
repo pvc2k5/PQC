@@ -1,1 +1,21 @@
+# Local Python environments
+.venv/
+venv/
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Editor and operating system files
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
 /hw/rtl/SHA256SUMS
+/my_tool/*
+
+AGENTS.md

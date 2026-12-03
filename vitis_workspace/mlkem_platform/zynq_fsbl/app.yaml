@@ -1,0 +1,4 @@
+domain_path: C:/FILECUATOI/Project/PQC-mlkem/PQC/vitis_workspace/mlkem_platform/zynq_fsbl/zynq_fsbl_bsp
+app_src_dir: C:\AMDDesignTools\2026.1\Vitis\data\embeddedsw\lib\sw_apps\zynq_fsbl
+template: zynq_fsbl
+lang: c
