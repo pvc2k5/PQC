@@ -1,6 +1,7 @@
 ﻿"""Asynchronous controller for the Node A serial workflow."""
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
+import hashlib
 import queue
 import secrets
 import threading
@@ -91,6 +92,8 @@ class EncryptedPayload:
     """
     session_id: int
     packet: object
+    fingerprint: str = ""
+    shared_secret: bytes = field(default=b"", repr=False)
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,7 @@ class NodeAController:
         self._session_id = None
         self._public_key = None
         self._message = None
+        self._completed_session_id = None
         self._closed = False
         self._worker.start()
 
@@ -254,6 +258,7 @@ class NodeAController:
             self._session_id = None
             self._public_key = None
             self._message = message
+            self._completed_session_id = None
             self._set_state_locked(WorkflowState.KEYGEN_RUNNING, "Generating key pair")
         self._submit(self._keygen_worker, generation, client, message)
 
@@ -286,6 +291,25 @@ class NodeAController:
             self._set_state_locked(WorkflowState.DECAPS_RUNNING, "Decapsulating ciphertext")
         self._submit(self._decaps_worker, generation, client, session_id,
                      bytes(ciphertext), message)
+
+    def finish_peer_exchange(self, session_id: int) -> bool:
+        """Return to READY after the current local or peer exchange ends.
+
+        Args:
+            session_id: Board session whose peer connection has terminated.
+
+        Returns:
+            True when this call released the completed session.
+        """
+        with self._lock:
+            if (self._closed or self._client is None or
+                    self._state not in (WorkflowState.COMPLETE,
+                                        WorkflowState.WAITING_FOR_CIPHERTEXT) or
+                    self._completed_session_id != session_id):
+                return False
+            self._clear_workflow_locked()
+            self._set_state_locked(WorkflowState.READY, "Ready for another message")
+            return True
 
     def poll_events(self) -> list[UiEvent]:
         """Return queued immutable events for the current generation only.
@@ -384,6 +408,7 @@ class NodeAController:
                 if not self._current_locked(generation):
                     return
                 self._session_id = result.session_id
+                self._completed_session_id = result.session_id
                 self._public_key = bytes(result.public_key)
                 self._message = message
                 self._set_state_locked(WorkflowState.WAITING_FOR_CIPHERTEXT,
@@ -415,9 +440,11 @@ class NodeAController:
                 if not self._current_locked(generation):
                     return
                 self._clear_workflow_locked()
+                self._completed_session_id = session_id
                 self._generation += 1
                 self._set_state_locked(WorkflowState.COMPLETE, "Local encryption completed")
-                self._publish_locked("complete", EncryptedPayload(session_id, packet))
+                self._publish_locked("complete", EncryptedPayload(
+                    session_id, packet, hashlib.sha256(key).hexdigest(), bytes(key)))
         except Exception as exc:
             self._fail(generation, exc)
         finally:
@@ -454,6 +481,7 @@ class NodeAController:
         self._session_id = None
         self._public_key = None
         self._message = None
+        self._completed_session_id = None
 
     def _current_locked(self, generation: int) -> bool:
         return not self._closed and generation == self._generation

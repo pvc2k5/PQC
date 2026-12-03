@@ -6,7 +6,7 @@ import time
 
 from aes_service import GcmPacket
 
-PEER_VERSION = 1
+PEER_VERSION = 2
 DEFAULT_PEER_PORT = 8765
 PEER_TIMEOUT_S = 30.0
 CONNECT_TIMEOUT_S = 5.0
@@ -29,9 +29,9 @@ RESULT_STATUSES = (STATUS_VERIFIED, STATUS_REJECTED, STATUS_ERROR)
 
 _FIELDS = {
     TYPE_PUBLIC_KEY: {"version", "type", "session_id", "public_key"},
-    TYPE_CIPHERTEXT: {"version", "type", "session_id", "ciphertext"},
-    TYPE_AES_PACKET: {"version", "type", "session_id", "packet"},
-    TYPE_RESULT: {"version", "type", "session_id", "status"},
+    TYPE_CIPHERTEXT: {"version", "type", "session_id", "ciphertext", "fingerprint"},
+    TYPE_AES_PACKET: {"version", "type", "session_id", "packet", "fingerprint"},
+    TYPE_RESULT: {"version", "type", "session_id", "status", "fingerprint"},
 }
 
 
@@ -100,7 +100,15 @@ def send_public_key(sock: socket.socket, session_id: int, public_key: bytes) -> 
     _send(sock, TYPE_PUBLIC_KEY, session_id, public_key=public_key.hex())
 
 
-def send_ciphertext(sock: socket.socket, session_id: int, ciphertext: bytes) -> None:
+def _validate_fingerprint(fingerprint: str) -> str:
+    if (not isinstance(fingerprint, str) or len(fingerprint) != 64 or
+            any(character not in "0123456789abcdef" for character in fingerprint)):
+        raise PeerError("fingerprint must be 64 lowercase hexadecimal characters")
+    return fingerprint
+
+
+def send_ciphertext(sock: socket.socket, session_id: int, ciphertext: bytes,
+                    fingerprint: str) -> None:
     """Gửi ciphertext KEM của Node B.
 
     Args:
@@ -108,10 +116,11 @@ def send_ciphertext(sock: socket.socket, session_id: int, ciphertext: bytes) -> 
         session_id: Mã phiên nhận kèm khóa công khai.
         ciphertext: Ciphertext KEM đúng 1088 byte.
     """
-    _send(sock, TYPE_CIPHERTEXT, session_id, ciphertext=ciphertext.hex())
+    _send(sock, TYPE_CIPHERTEXT, session_id, ciphertext=ciphertext.hex(),
+          fingerprint=_validate_fingerprint(fingerprint))
 
 
-def send_packet(sock: socket.socket, packet: GcmPacket) -> None:
+def send_packet(sock: socket.socket, packet: GcmPacket, fingerprint: str) -> None:
     """Gửi một gói AES-256-GCM.
 
     Args:
@@ -123,10 +132,12 @@ def send_packet(sock: socket.socket, packet: GcmPacket) -> None:
     """
     if len(packet.ciphertext) > MAX_MESSAGE_BYTES:
         raise PeerError("message exceeds 65536 UTF-8 bytes")
-    _send(sock, TYPE_AES_PACKET, packet.session_id, packet=json.loads(packet.to_json()))
+    _send(sock, TYPE_AES_PACKET, packet.session_id, packet=json.loads(packet.to_json()),
+          fingerprint=_validate_fingerprint(fingerprint))
 
 
-def send_result(sock: socket.socket, session_id: int, status: str) -> None:
+def send_result(sock: socket.socket, session_id: int, status: str,
+                fingerprint: str) -> None:
     """Gửi kết quả giải mã của Node B.
 
     Args:
@@ -134,7 +145,8 @@ def send_result(sock: socket.socket, session_id: int, status: str) -> None:
         session_id: Mã phiên của gói vừa xử lý.
         status: Một trong các giá trị ``RESULT_STATUSES``.
     """
-    _send(sock, TYPE_RESULT, session_id, status=status)
+    _send(sock, TYPE_RESULT, session_id, status=status,
+          fingerprint=_validate_fingerprint(fingerprint))
 
 
 def _receive_exact(sock: socket.socket, size: int, deadline: float) -> bytes:
@@ -198,18 +210,20 @@ def _message_value(kind: str, document: dict, session_id: int):
     if kind == TYPE_PUBLIC_KEY:
         return _hex_bytes(document["public_key"], PUBLIC_KEY_BYTES, "public key")
     if kind == TYPE_CIPHERTEXT:
-        return _hex_bytes(document["ciphertext"], CIPHERTEXT_BYTES, "ciphertext")
+        return (_hex_bytes(document["ciphertext"], CIPHERTEXT_BYTES, "ciphertext"),
+                _validate_fingerprint(document["fingerprint"]))
     if kind == TYPE_RESULT:
         if document["status"] not in RESULT_STATUSES:
             raise PeerError("unknown result status")
-        return document["status"]
+        return document["status"], _validate_fingerprint(document["fingerprint"])
+    fingerprint = _validate_fingerprint(document["fingerprint"])
     try:
         packet = GcmPacket.from_json(json.dumps(document["packet"]))
     except ValueError as exc:
         raise PeerError(f"invalid AES packet: {exc}") from exc
     if packet.session_id != session_id or len(packet.ciphertext) > MAX_MESSAGE_BYTES:
         raise PeerError("AES packet does not match the session or is too large")
-    return packet
+    return packet, fingerprint
 
 
 def close_socket(sock: socket.socket | None) -> None:

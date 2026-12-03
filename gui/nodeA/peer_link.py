@@ -53,13 +53,14 @@ class PeerLink:
         """Bắt đầu trao đổi rồi trả về ngay."""
         threading.Thread(target=self._run, name="nodea-peer", daemon=True).start()
 
-    def send_packet(self, packet: GcmPacket) -> None:
+    def send_packet(self, packet: GcmPacket, fingerprint: str) -> None:
         """Đưa gói AES tạo sau Decaps vào hàng đợi để gửi.
 
         Args:
             packet: Gói tin không thay đổi được của phiên này.
+            fingerprint: SHA-256 fingerprint of the locally derived key.
         """
-        self._packets.put(packet)
+        self._packets.put((packet, fingerprint))
 
     def cancel(self) -> None:
         """Đóng kết nối và bỏ mọi sự kiện về sau."""
@@ -92,14 +93,16 @@ class PeerLink:
                     return
                 self._socket = sock
             peer.send_public_key(sock, self._session_id, self._public_key)
-            _, ciphertext = peer.receive(sock, peer.TYPE_CIPHERTEXT, self._session_id)
-            self._publish("ciphertext", ciphertext)
+            _, payload = peer.receive(sock, peer.TYPE_CIPHERTEXT, self._session_id)
+            ciphertext, fingerprint = payload
+            self._publish("ciphertext", (ciphertext, fingerprint))
             packet = self._packets.get(timeout=self._packet_timeout_s)
             if packet is None:
                 return
-            peer.send_packet(sock, packet)
-            _, status = peer.receive(sock, peer.TYPE_RESULT, self._session_id)
-            self._publish("result", status)
+            packet, local_fingerprint = packet
+            peer.send_packet(sock, packet, local_fingerprint)
+            _, result = peer.receive(sock, peer.TYPE_RESULT, self._session_id)
+            self._publish("result", result)
         except queue.Empty:
             self._publish("error", "local Decaps did not finish in time")
         except (peer.PeerError, OSError) as exc:

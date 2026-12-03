@@ -1,6 +1,9 @@
 # Local test directories.
 **/test/
 **/tests/
+nodeA/tests/*
+
+
 
 # Python bytecode and cache directories.
 **/__pycache__/
