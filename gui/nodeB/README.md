@@ -53,9 +53,18 @@ python gui\nodeB\test_nodeB.py --qemu
 
 Chế độ đầu biên dịch mã firmware bằng GCC trên PC. `--qemu` chạy ELF Cortex-A9 thật trong QEMU Zynq đi kèm Vitis 2022.2. Cả hai kiểm tra 25 vector Encaps và 10 vector kiểm tra khóa của NIST, trao đổi đầy đủ với KeyGen/Decaps và gói AES của Node A, dữ liệu sai và phục hồi.
 
+## Kết quả trên EBAZ4205 (03/12/2026)
+
+Build `-O2` bằng Vitis 2022.2, nạp qua JTAG-SMT2, UART CP210x 115200: PING, 25/25 vector Encaps, 10/10 vector kiểm tra khóa. KeyGen/Decaps phía Node A chạy bằng thư viện trên PC.
+
+| 100 lần | Trung bình | Trung vị | Min | Max |
+|---|---:|---:|---:|---:|
+| Encaps trên PS (ms) | 1,3836 | 1,3806 | 1,3765 | 1,4154 |
+| Vòng UART (ms) | 212,95 | 212,54 | 208,70 | 228,24 |
+
 ## Giới hạn
 
-- Chưa chạy trên board EBAZ4205 thật và chưa ghép với board Node A. QEMU không mô phỏng thời gian, nên chưa có số liệu hiệu năng.
-- Script nạp `run_nodeB.tcl` chưa được chạy thử. Chưa build bằng Vitis mới hơn 2022.2.
+- Chưa ghép với board Node A. QEMU không mô phỏng thời gian; chỉ dùng số đo trên board.
+- Chưa build bằng Vitis mới hơn 2022.2.
 - Khóa công khai chưa được xác thực danh tính; `ss` và `m` đi qua UART cục bộ.
 - Một board không thể đóng vai cả hai node trong cùng phiên: nạp Node B làm mất khóa bí mật của Node A trong RAM.
