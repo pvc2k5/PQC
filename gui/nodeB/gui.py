@@ -7,6 +7,8 @@ from tkinter import filedialog, ttk
 from cryptography.exceptions import InvalidTag
 from serial.tools import list_ports
 from client import NodeBClient, decrypt_file, read_public_key
+from peer_protocol import DEFAULT_PEER_PORT
+from peer_server import PeerServer
 
 
 class NodeBApp:
@@ -14,12 +16,14 @@ class NodeBApp:
         self.root, self.client_factory = root, client_factory
         self.client = None
         self.result = None
+        self.server = None
+        self.peer_events = queue.Queue()
         self.events = queue.Queue()
         self.port = tk.StringVar()
         self.status = tk.StringVar(value='Chưa kết nối')
-        self.timing = tk.StringVar(value='Encaps trên PS: —')
+        self.timing = tk.StringVar(value='Encaps trên board: —')
         root.title('Node B - ML-KEM-768 Encaps')
-        root.minsize(560, 360)
+        root.minsize(600, 400)
         root.protocol('WM_DELETE_WINDOW', self.close)
         frame = ttk.Frame(root, padding=12)
         frame.pack(fill='both', expand=True)
@@ -40,10 +44,76 @@ class NodeBApp:
         ttk.Label(frame, textvariable=self.timing).grid(row=2, column=0, columnspan=3, sticky='w')
         self.output = tk.Text(frame, height=8, wrap='word', state='disabled')
         self.output.grid(row=3, column=0, columnspan=3, sticky='nsew', pady=8)
-        ttk.Label(frame, textvariable=self.status).grid(row=4, column=0, columnspan=3, sticky='w')
+        self._build_peer_row(frame)
+        ttk.Label(frame, textvariable=self.status).grid(row=5, column=0, columnspan=3, sticky='w')
         self.refresh_ports()
         self._update()
         root.after(80, self._poll)
+
+    def _build_peer_row(self, parent):
+        """Add TCP server controls to the parent frame."""
+        row = ttk.Frame(parent)
+        row.grid(row=4, column=0, columnspan=3, sticky='w', pady=(0, 8))
+        self.host = tk.StringVar(value='127.0.0.1')
+        self.tcp_port = tk.StringVar(value=str(DEFAULT_PEER_PORT))
+        ttk.Label(row, text='Địa chỉ nhận').pack(side='left')
+        ttk.Entry(row, textvariable=self.host, width=16).pack(side='left', padx=6)
+        ttk.Label(row, text='Cổng').pack(side='left')
+        ttk.Entry(row, textvariable=self.tcp_port, width=7).pack(side='left', padx=6)
+        self.listen_btn = ttk.Button(row, text='Nhận qua TCP', command=self.start_server)
+        self.listen_btn.pack(side='left', padx=(0, 6))
+        self.stop_btn = ttk.Button(row, text='Dừng', command=self.stop_server)
+        self.stop_btn.pack(side='left')
+
+    def start_server(self):
+        """Serve Node A with the connected board."""
+        board = self.client
+        try:
+            server = PeerServer(board.encaps, self._emit_peer, self.host.get().strip(),
+                                int(self.tcp_port.get()))
+        except (OSError, OverflowError, ValueError) as exc:
+            self.status.set(f'Lỗi: {exc}')
+            return
+        self.server = server
+        self.result = None  # manual and TCP sessions never share a secret
+        self._show('')
+        server.start()
+        self.status.set('Đang chờ Node A tại {}:{}'.format(*server.address[:2]))
+        self._update()
+
+    def stop_server(self):
+        """Request server shutdown. The stopped event restores the controls."""
+        if self.server is not None:
+            self.server.stop()
+
+    def _emit_peer(self, kind, **data):
+        self.peer_events.put((kind, data))
+
+    def _handle_peer(self, kind, data):
+        if kind == 'public_key':
+            self._show('')
+            self.status.set(f"Đã nhận khóa công khai từ {data['source']}, đang chạy Encaps")
+        elif kind == 'encaps':
+            if data['board_ms'] is not None:
+                self.timing.set(f"Encaps trên board: {data['board_ms']:.3f} ms")
+            self.status.set('Đã gửi ciphertext, chờ gói AES')
+        elif kind == 'plaintext':
+            self._show(data['text'])
+            self.status.set('GCM hợp lệ, đã giải mã')
+        elif kind == 'acknowledged':
+            self.status.set('GCM hợp lệ, đã giải mã và báo cho Node A')
+        elif kind == 'rejected':
+            self._show('')
+            self.status.set('Từ chối: tag AES-GCM không hợp lệ')
+        elif kind == 'error':
+            self.status.set(f"Lỗi: {data['message']}")
+            if self.client is not None and not self.client.connected:
+                self.client = None
+                self.stop_server()
+                self.status.set(f"Lỗi board: {data['message']}. Hãy kết nối lại.")
+        elif kind == 'stopped':
+            self.server = None
+            self._update()
 
     def refresh_ports(self):
         ports = list(list_ports.comports())
@@ -55,10 +125,13 @@ class NodeBApp:
     def _update(self, busy=False):
         def state(button, enabled):
             button.configure(state='normal' if enabled and not busy else 'disabled')
-        state(self.connect_btn, True)
-        state(self.encaps_btn, self.client is not None)
-        state(self.save_btn, self.result is not None)
-        state(self.decrypt_btn, self.result is not None)
+        idle = self.server is None
+        state(self.connect_btn, idle)
+        state(self.encaps_btn, idle and self.client is not None)
+        state(self.save_btn, idle and self.result is not None)
+        state(self.decrypt_btn, idle and self.result is not None)
+        state(self.listen_btn, idle and self.client is not None)
+        state(self.stop_btn, not idle)
 
     def _work(self, text, job, done):
         """Run a serial job off the Tk thread."""
@@ -73,6 +146,9 @@ class NodeBApp:
         threading.Thread(target=target, daemon=True).start()
 
     def _poll(self):
+        while not self.peer_events.empty():
+            kind, data = self.peer_events.get()
+            self._handle_peer(kind, data)
         while not self.events.empty():
             done, value, error = self.events.get()
             if error is None:
@@ -119,7 +195,7 @@ class NodeBApp:
     def _encapsulated(self, result):
         self.result = result
         if result.board_ms is not None:
-            self.timing.set(f'Encaps trên PS: {result.board_ms:.3f} ms')
+            self.timing.set(f'Encaps trên board: {result.board_ms:.3f} ms')
         self.status.set('Encaps xong. Lưu ct.bin và gửi cho Node A.')
 
     def save_ct(self):
@@ -153,6 +229,7 @@ class NodeBApp:
         self.output.configure(state='disabled')
 
     def close(self):
+        self.stop_server()
         if self.client is not None:
             threading.Thread(target=self.client.close, daemon=True).start()
         self.root.destroy()

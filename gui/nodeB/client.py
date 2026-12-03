@@ -51,6 +51,11 @@ class NodeBClient(BoardClient):
             self._transport.write_timeout = self.timeout_s
             self._applied_timeout = value
 
+    @property
+    def connected(self) -> bool:
+        """Return whether the serial transport is open."""
+        return self._transport is not None
+
     def encaps(self, public_key: bytes, message: bytes | None = None) -> EncapsResult:
         """Encapsulate to a 1184-byte key; message is for test vectors only."""
         if not isinstance(public_key, bytes) or len(public_key) != PUBLIC_KEY_SIZE:

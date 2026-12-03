@@ -44,6 +44,18 @@ python gui\nodeB\gui.py
 
 Trong giao diện: kết nối, mở `pk.bin`, lưu `ct.bin` gửi Node A, rồi mở `packet.json` nhận được. Lệnh `cli.py run` làm cùng quy trình. Shared secret chỉ nằm trong RAM của PC, không ghi ra file.
 
+## Trao đổi qua TCP
+
+Giao thức: [peer_protocol.md](../nodeA/docs/peer_protocol.md). Cách chép file vẫn dùng được.
+
+1. Node B: kết nối board, nhập địa chỉ nhận (`127.0.0.1` nếu cùng máy, `0.0.0.0` nếu khác máy), cổng `8765`, bấm **Nhận qua TCP**. Không dùng giao diện: `python gui
+odeB\cli.py --port COMx serve --host 0.0.0.0`.
+2. Node A (cần bản có ô **Send to Node B over TCP**, nhánh `feat/peer-tcp`): `python gui
+odeA\main.py`, kết nối board, chọn **Send to Node B over TCP**, nhập IP máy Node B, gõ tin nhắn, bấm **Start KeyGen**.
+3. Node B hiện tin nhắn. Node A hiện "Bên nhận đã giải mã và xác thực thành công".
+
+Khác mạng thì dùng VPN (Tailscale, ZeroTier). Cho phép cổng trên Windows Firewall với mạng Private. Chưa có TLS hay xác thực danh tính.
+
 ## Kiểm thử
 
 ```powershell
@@ -64,6 +76,7 @@ Build `-O2` bằng Vitis 2022.2, nạp qua JTAG-SMT2, UART CP210x 115200: PING, 
 
 ## Giới hạn
 
+- TCP đã test trên một máy với board Node B thật (EBAZ4205, 03/12/2026) và giao diện Node A dùng board Node A giả lập; chưa chạy giữa hai máy.
 - Chưa ghép với board Node A. QEMU không mô phỏng thời gian; chỉ dùng số đo trên board.
 - Chưa build bằng Vitis mới hơn 2022.2.
 - Khóa công khai chưa được xác thực danh tính; `ss` và `m` đi qua UART cục bộ.

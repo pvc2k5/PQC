@@ -3,6 +3,7 @@
     python gui/nodeB/cli.py --port COMx ping
     python gui/nodeB/cli.py --port COMx self-test
     python gui/nodeB/cli.py --port COMx bench -n 100
+    python gui/nodeB/cli.py --port COMx serve --host 0.0.0.0
     python gui/nodeB/cli.py --port COMx run --pk pk.bin --ct ct.bin --packet packet.json
 """
 import argparse
@@ -13,6 +14,8 @@ import sys
 import time
 from cryptography.exceptions import InvalidTag
 from client import BoardError, NodeBClient, decrypt_file, read_public_key
+from peer_protocol import DEFAULT_PEER_PORT
+from peer_server import PeerServer
 
 VECTORS = Path(__file__).with_name('acvp_encaps_768.json')
 
@@ -75,7 +78,26 @@ def run(client, args):
         raise BoardError('AES-GCM tag rejected; nothing was decrypted') from None
 
 
+def serve(client, args):
+    """Serve Node A over TCP until interrupted."""
+    server = PeerServer(client.encaps, lambda kind, **data: print(kind, data, flush=True),
+                        args.host, args.tcp_port)
+    print('Listening on {}:{}. Press Ctrl+C to stop.'.format(*server.address[:2]), flush=True)
+    server.start()
+    try:
+        while not server.join(0.5):
+            if not client.connected:
+                server.stop()
+                server.join(5)
+                raise BoardError('board connection closed')
+    except KeyboardInterrupt:
+        server.stop()
+        server.join(5)
+
+
 def main(argv=None):
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='backslashreplace')
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--port', required=True)
     parser.add_argument('--baud', type=int, default=115200)
@@ -87,6 +109,9 @@ def main(argv=None):
     handoff.add_argument('--pk', default='pk.bin')
     handoff.add_argument('--ct', default='ct.bin')
     handoff.add_argument('--packet', default='packet.json')
+    listen = commands.add_parser('serve')
+    listen.add_argument('--host', default='127.0.0.1')
+    listen.add_argument('--tcp-port', type=int, default=DEFAULT_PEER_PORT)
     args = parser.parse_args(argv)
     if args.command == 'bench' and args.n < 1:
         parser.error('-n must be at least 1')
@@ -99,6 +124,8 @@ def main(argv=None):
             print('NIST encaps %d/25, key checks %d/10 PASS' % self_test(client))
         elif args.command == 'bench':
             bench(client, args.n)
+        elif args.command == 'serve':
+            serve(client, args)
         else:
             run(client, args)
         return 0
