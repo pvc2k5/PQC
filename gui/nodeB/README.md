@@ -76,7 +76,7 @@ Build `-O2` bằng Vitis 2022.2, nạp qua JTAG-SMT2, UART CP210x 115200: PING, 
 
 ## Giới hạn
 
-- TCP đã test tự động trên một máy với giao diện Node A thật và board giả lập; chưa chạy giữa hai máy.
+- TCP đã test trên một máy với board Node B thật (EBAZ4205, 03/12/2026) và giao diện Node A dùng board Node A giả lập; chưa chạy giữa hai máy.
 - Chưa ghép với board Node A. QEMU không mô phỏng thời gian; chỉ dùng số đo trên board.
 - Chưa build bằng Vitis mới hơn 2022.2.
 - Khóa công khai chưa được xác thực danh tính; `ss` và `m` đi qua UART cục bộ.
