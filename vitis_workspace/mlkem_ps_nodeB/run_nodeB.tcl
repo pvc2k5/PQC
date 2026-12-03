@@ -1,7 +1,7 @@
-# Load Node B into DDR over JTAG (volatile, nothing is written to SD/NAND):
+# Nạp Node B vào DDR qua JTAG (mất khi tắt nguồn, không ghi SD/NAND):
 #     xsdb run_nodeB.tcl --standalone
-# Reuses the Node A launcher, which safely stops the PYNQ Linux the board boots
-# from SD, and only replaces the ELF path. Start hw_server first.
+# Dùng lại script nạp của Node A, script đó dừng an toàn Linux PYNQ khởi động từ
+# thẻ SD. Ở đây chỉ thay đường dẫn ELF. Phải mở hw_server trước.
 set here [file dirname [file normalize [info script]]]
 set launcher [file normalize [file join $here .. mlkem_ps launch_mlkem.tcl]]
 set channel [open $launcher r]

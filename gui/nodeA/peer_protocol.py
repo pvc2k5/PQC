@@ -1,4 +1,4 @@
-"""Length-prefixed JSON messages exchanged by Node A and Node B over TCP."""
+"""Bản tin JSON có tiền tố độ dài, Node A và Node B trao đổi qua TCP."""
 import json
 import socket
 import struct
@@ -36,20 +36,20 @@ _FIELDS = {
 
 
 class PeerError(Exception):
-    """Peer connection, framing, or message validation failure."""
+    """Lỗi kết nối, đóng khung hoặc kiểm tra bản tin."""
 
 
 def validate_port(value: int) -> int:
-    """Return a valid TCP port number.
+    """Kiểm tra và trả về số cổng TCP hợp lệ.
 
     Args:
-        value: Candidate port in the range 0 through 65535.
+        value: Cổng cần kiểm tra, từ 0 đến 65535.
 
     Returns:
-        The unchanged port.
+        Chính giá trị cổng đó.
 
     Raises:
-        ValueError: If the value is not a valid port.
+        ValueError: Nếu giá trị không phải cổng hợp lệ.
     """
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_TCP_PORT:
         raise ValueError("TCP port must be an integer from 0 to 65535")
@@ -90,36 +90,36 @@ def _send(sock: socket.socket, kind: str, session_id: int, **fields) -> None:
 
 
 def send_public_key(sock: socket.socket, session_id: int, public_key: bytes) -> None:
-    """Send the Node A public key.
+    """Gửi khóa công khai của Node A.
 
     Args:
-        sock: Connected TCP socket.
-        session_id: Nonzero uint32 board session identifier.
-        public_key: Exact 1184-byte public key.
+        sock: Socket TCP đã kết nối.
+        session_id: Mã phiên uint32 của board, khác 0.
+        public_key: Khóa công khai đúng 1184 byte.
     """
     _send(sock, TYPE_PUBLIC_KEY, session_id, public_key=public_key.hex())
 
 
 def send_ciphertext(sock: socket.socket, session_id: int, ciphertext: bytes) -> None:
-    """Send the Node B KEM ciphertext.
+    """Gửi ciphertext KEM của Node B.
 
     Args:
-        sock: Connected TCP socket.
-        session_id: Session identifier received with the public key.
-        ciphertext: Exact 1088-byte KEM ciphertext.
+        sock: Socket TCP đã kết nối.
+        session_id: Mã phiên nhận kèm khóa công khai.
+        ciphertext: Ciphertext KEM đúng 1088 byte.
     """
     _send(sock, TYPE_CIPHERTEXT, session_id, ciphertext=ciphertext.hex())
 
 
 def send_packet(sock: socket.socket, packet: GcmPacket) -> None:
-    """Send one AES-256-GCM packet.
+    """Gửi một gói AES-256-GCM.
 
     Args:
-        sock: Connected TCP socket.
-        packet: Immutable packet whose session identifier is also sent.
+        sock: Socket TCP đã kết nối.
+        packet: Gói tin không thay đổi được, mã phiên của gói được gửi kèm.
 
     Raises:
-        PeerError: If the encrypted message exceeds 64 KiB or sending fails.
+        PeerError: Nếu tin mã hóa vượt 64 KiB hoặc gửi thất bại.
     """
     if len(packet.ciphertext) > MAX_MESSAGE_BYTES:
         raise PeerError("message exceeds 65536 UTF-8 bytes")
@@ -127,12 +127,12 @@ def send_packet(sock: socket.socket, packet: GcmPacket) -> None:
 
 
 def send_result(sock: socket.socket, session_id: int, status: str) -> None:
-    """Send the Node B decryption outcome.
+    """Gửi kết quả giải mã của Node B.
 
     Args:
-        sock: Connected TCP socket.
-        session_id: Session identifier of the processed packet.
-        status: One of ``RESULT_STATUSES``.
+        sock: Socket TCP đã kết nối.
+        session_id: Mã phiên của gói vừa xử lý.
+        status: Một trong các giá trị ``RESULT_STATUSES``.
     """
     _send(sock, TYPE_RESULT, session_id, status=status)
 
@@ -158,20 +158,20 @@ def _receive_exact(sock: socket.socket, size: int, deadline: float) -> bytes:
 
 def receive(sock: socket.socket, kind: str, session_id: int | None = None,
             timeout_s: float = PEER_TIMEOUT_S):
-    """Receive and validate one complete message.
+    """Nhận và kiểm tra một bản tin hoàn chỉnh.
 
     Args:
-        sock: Connected TCP socket.
-        kind: Required message type.
-        session_id: Required session identifier, or None for the first message.
-        timeout_s: Absolute deadline in seconds for the complete message.
+        sock: Socket TCP đã kết nối.
+        kind: Loại bản tin bắt buộc.
+        session_id: Mã phiên bắt buộc, None với bản tin đầu tiên.
+        timeout_s: Hạn chót (giây) cho toàn bộ bản tin.
 
     Returns:
-        Tuple of session identifier and value. The value is bytes for keys and
-        ciphertexts, GcmPacket for packets, and text for results.
+        Bộ đôi mã phiên và giá trị. Giá trị là bytes với khóa và ciphertext,
+        GcmPacket với gói AES, chuỗi với kết quả.
 
     Raises:
-        PeerError: If the message is late, malformed, or out of sequence.
+        PeerError: Nếu bản tin trễ, sai định dạng hoặc sai thứ tự.
     """
     deadline = time.monotonic() + timeout_s
     size = LENGTH_PREFIX.unpack(_receive_exact(sock, LENGTH_PREFIX.size, deadline))[0]
@@ -213,10 +213,10 @@ def _message_value(kind: str, document: dict, session_id: int):
 
 
 def close_socket(sock: socket.socket | None) -> None:
-    """Shut down and close a socket while ignoring cleanup failures.
+    """Ngắt và đóng socket, bỏ qua lỗi khi dọn dẹp.
 
     Args:
-        sock: Socket to close, or None.
+        sock: Socket cần đóng, hoặc None.
     """
     if sock is None:
         return

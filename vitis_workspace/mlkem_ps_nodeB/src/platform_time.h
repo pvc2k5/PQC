@@ -3,10 +3,10 @@
 
 #include <stdint.h>
 
-/** @return Free-running counter reduced modulo 2^32. */
+/** @return Giá trị bộ đếm chạy liên tục, lấy theo modulo 2^32. */
 uint32_t platform_ticks(void);
 
-/** @return Counter frequency in Hz, or zero when timing is unavailable. */
+/** @return Tần số bộ đếm (Hz), 0 nếu không đo được thời gian. */
 uint32_t platform_ticks_hz(void);
 
 #endif

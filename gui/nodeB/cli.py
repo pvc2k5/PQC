@@ -1,4 +1,4 @@
-"""Node B command line.
+"""Dòng lệnh của Node B.
 
     python gui/nodeB/cli.py --port COMx ping
     python gui/nodeB/cli.py --port COMx self-test
@@ -28,7 +28,7 @@ def load_vectors():
 
 
 def self_test(client):
-    """Check all NIST vectors; return (encaps passed, key checks passed)."""
+    """Chạy mọi vector NIST, trả về (số Encaps đạt, số lần kiểm tra khóa đạt)."""
     encaps, checks = load_vectors()
     for case in encaps:
         result = client.encaps(case['ek'], case['m'])
@@ -42,7 +42,7 @@ def self_test(client):
             if 'INVALID_PK' not in str(exc):
                 raise
             accepted = False
-            client.connect()  # the client closes after an error response
+            client.connect()  # client tự đóng sau khi board trả lỗi nên phải kết nối lại
         if accepted != valid:
             raise BoardError(f'NIST key check tcId {tc} mismatch')
     return len(encaps), len(checks)
@@ -79,7 +79,7 @@ def run(client, args):
 
 
 def serve(client, args):
-    """Serve Node A over TCP until interrupted."""
+    """Phục vụ Node A qua TCP cho đến khi bấm Ctrl+C."""
     server = PeerServer(client.encaps, lambda kind, **data: print(kind, data, flush=True),
                         args.host, args.tcp_port)
     print('Listening on {}:{}. Press Ctrl+C to stop.'.format(*server.address[:2]), flush=True)
@@ -96,6 +96,8 @@ def serve(client, args):
 
 
 def main(argv=None):
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(errors='backslashreplace')
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--port', required=True)
     parser.add_argument('--baud', type=int, default=115200)

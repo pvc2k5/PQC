@@ -50,7 +50,7 @@ Giao thức: [peer_protocol.md](../nodeA/docs/peer_protocol.md). Cách chép fil
 
 1. Node B: kết nối board, nhập địa chỉ nhận (`127.0.0.1` nếu cùng máy, `0.0.0.0` nếu khác máy), cổng `8765`, bấm **Nhận qua TCP**. Không dùng giao diện: `python gui
 odeB\cli.py --port COMx serve --host 0.0.0.0`.
-2. Node A: `python gui
+2. Node A (cần bản có ô **Send to Node B over TCP**, nhánh `feat/peer-tcp`): `python gui
 odeA\main.py`, kết nối board, chọn **Send to Node B over TCP**, nhập IP máy Node B, gõ tin nhắn, bấm **Start KeyGen**.
 3. Node B hiện tin nhắn. Node A hiện "Bên nhận đã giải mã và xác thực thành công".
 
