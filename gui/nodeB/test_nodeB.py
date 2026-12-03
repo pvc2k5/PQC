@@ -198,6 +198,35 @@ class NodeBTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.encaps(key, message)
 
+    def test_port_is_not_reconfigured_per_byte(self):
+        changes = []
+
+        class Counting(HostSerial):
+            def __setattr__(self, name, value):
+                if name == 'timeout':
+                    changes.append(value)
+                super().__setattr__(name, value)
+        pk, _ = self.keypair()
+        client = NodeBClient('TEST', transport_factory=lambda **kw: Counting(self.lib))
+        client.connect()
+        self.addCleanup(client.close)
+        client.encaps(pk)
+        self.assertLess(len(changes), 10)
+
+    def test_silent_board_hits_deadline(self):
+        class Silent(HostSerial):
+            def write(self, data):
+                return len(data)
+
+            def read(self, count):
+                time.sleep(self.timeout)
+                return b''
+        client = NodeBClient('TEST', timeout_s=0.3, transport_factory=lambda **kw: Silent(self.lib))
+        start = time.monotonic()
+        with self.assertRaisesRegex(BoardError, 'deadline'):
+            client.connect()
+        self.assertLess(time.monotonic() - start, 2)
+
     def test_bench_and_cli(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

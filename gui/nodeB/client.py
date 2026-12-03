@@ -15,6 +15,7 @@ CIPHERTEXT_SIZE = 1088
 SHARED_SECRET_SIZE = 32
 MESSAGE_SIZE = 32
 MAX_PACKET_FILE = 1 << 20
+POLL_SECONDS = 0.1
 board_client.STATUS_NAMES.setdefault(0x08, 'INVALID_PK')
 
 
@@ -37,7 +38,18 @@ class NodeBClient(BoardClient):
 
     def connect(self) -> None:
         # Node B has no key session, so only PING is needed.
+        self._applied_timeout = None
         super().connect(reset_session=False)
+
+    def _set_timeout(self, remaining: float) -> None:
+        # BoardClient calls this before every byte. Each assignment reconfigures a
+        # Windows COM port (about 10 ms on CP210x), so assign only on change.
+        # The request loop still enforces the absolute deadline.
+        value = min(remaining, POLL_SECONDS)
+        if value != self._applied_timeout:
+            self._transport.timeout = value
+            self._transport.write_timeout = self.timeout_s
+            self._applied_timeout = value
 
     def encaps(self, public_key: bytes, message: bytes | None = None) -> EncapsResult:
         """Encapsulate to a 1184-byte key; message is for test vectors only."""
