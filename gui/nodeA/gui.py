@@ -15,6 +15,10 @@ from controller import (
     WorkflowState,
 )
 from aes_service import GcmPacket
+from peer_link import PeerLink
+from peer_protocol import DEFAULT_PEER_PORT, STATUS_VERIFIED
+
+PEER_VERIFIED_TEXT = "Bên nhận đã giải mã và xác thực thành công"
 
 
 class NodeAGui:
@@ -38,6 +42,7 @@ class NodeAGui:
         self._packet_export_results: queue.SimpleQueue = queue.SimpleQueue()
         self._import_serial = 0
         self._import_pending = False
+        self._peer_link = None
         self._build_widgets()
         self._update_controls()
         self.root.title("Node A ML-KEM-768")
@@ -51,7 +56,7 @@ class NodeAGui:
         frame.grid(row=0, column=0, sticky="nsew")
         frame.columnconfigure(1, weight=1)
         frame.rowconfigure(4, weight=1)
-        frame.rowconfigure(8, weight=1)
+        frame.rowconfigure(5, weight=1)
 
         ttk.Label(frame, text="Serial port").grid(row=0, column=0, sticky="w")
         self.port_var = tk.StringVar(value="COM10")
@@ -86,6 +91,7 @@ class NodeAGui:
             state="disabled")
         self.export_aes_button.grid(row=2, column=4, sticky="w", pady=(4, 10))
 
+        self._build_peer_widgets(frame)
         ttk.Label(frame, text="Status").grid(row=3, column=0, sticky="nw")
         self.status_var = tk.StringVar(value="Disconnected")
         ttk.Label(frame, textvariable=self.status_var, wraplength=520).grid(
@@ -97,6 +103,87 @@ class NodeAGui:
         self.event_log = tk.Text(frame, height=8, state="disabled", wrap="word")
         self.event_log.grid(row=5, column=1, columnspan=5, sticky="nsew", pady=(8, 4))
 
+    def _build_peer_widgets(self, parent: ttk.Frame) -> None:
+        """Add the optional TCP peer settings.
+
+        Args:
+            parent: Frame that owns the new row.
+        """
+        row = ttk.Frame(parent)
+        row.grid(row=6, column=0, columnspan=6, sticky="w", pady=(4, 0))
+        self.use_peer_var = tk.BooleanVar(value=False)
+        self.peer_check = ttk.Checkbutton(row, text="Send to Node B over TCP",
+                                          variable=self.use_peer_var)
+        self.peer_check.pack(side="left")
+        ttk.Label(row, text="Address").pack(side="left", padx=(12, 4))
+        self.peer_host_var = tk.StringVar(value="127.0.0.1")
+        self.peer_host_entry = ttk.Entry(row, textvariable=self.peer_host_var, width=18)
+        self.peer_host_entry.pack(side="left")
+        ttk.Label(row, text="Port").pack(side="left", padx=(12, 4))
+        self.peer_port_var = tk.StringVar(value=str(DEFAULT_PEER_PORT))
+        self.peer_port_entry = ttk.Entry(row, textvariable=self.peer_port_var, width=7)
+        self.peer_port_entry.pack(side="left")
+
+    def _start_peer(self, session_id: int, public_key: bytes) -> None:
+        """Start a TCP exchange when the operator enabled it.
+
+        Args:
+            session_id: Board session identifier of the new key pair.
+            public_key: Exact 1184-byte public key.
+        """
+        self._cancel_peer()
+        if not self.use_peer_var.get():
+            return
+        try:
+            link = PeerLink(self.peer_host_var.get(), int(self.peer_port_var.get()),
+                            session_id, public_key)
+        except ValueError as exc:
+            self._status_error(f"Node B connection not started: {exc}")
+            return
+        self._peer_link = link
+        link.start()
+        self._append_log("Sending public key to Node B")
+
+    def _cancel_peer(self) -> None:
+        """Drop the active TCP exchange."""
+        link, self._peer_link = self._peer_link, None
+        if link is not None:
+            link.cancel()
+
+    def _drain_peer_events(self) -> None:
+        """Apply peer results on the Tk thread."""
+        link = self._peer_link
+        for event in link.poll_events() if link is not None else []:
+            if event.kind == "ciphertext":
+                self._append_log("Ciphertext received from Node B")
+                try:
+                    self.controller.submit_ciphertext(event.session_id, event.value)
+                except (ValueError, RuntimeError) as exc:
+                    self._status_error(str(exc))
+                    self._cancel_peer()
+                    return
+            elif event.kind == "result":
+                self._show_peer_result(event.value)
+                self._cancel_peer()
+                return
+            else:
+                self._status_error(f"Node B connection failed: {event.value}")
+                self._cancel_peer()
+                return
+
+    def _show_peer_result(self, status: str) -> None:
+        """Show the outcome reported by Node B.
+
+        Args:
+            status: Validated result status from the peer protocol.
+        """
+        if status == STATUS_VERIFIED:
+            self._set_aes_result(PEER_VERIFIED_TEXT)
+            self.status_var.set(PEER_VERIFIED_TEXT)
+            self._append_log(PEER_VERIFIED_TEXT)
+        else:
+            self._status_error(f"Node B did not accept the packet ({status})")
+
     def close(self) -> None:
         if self._closed:
             return
@@ -107,6 +194,7 @@ class NodeAGui:
             except tk.TclError:
                 pass
             self._poll_after_id = None
+        self._cancel_peer()
         self.controller.shutdown()
         try:
             self.root.destroy()
@@ -124,6 +212,7 @@ class NodeAGui:
         self._drain_file_results()
         for event in self.controller.poll_events():
             self._handle_event(event)
+        self._drain_peer_events()
         self._schedule_poll()
 
     def _handle_event(self, event) -> None:
@@ -135,6 +224,7 @@ class NodeAGui:
             self._state = payload.state
             if payload.state in (WorkflowState.DISCONNECTED, WorkflowState.ERROR,
                                  WorkflowState.KEYGEN_RUNNING):
+                self._cancel_peer()
                 self._session_id = None
                 self._public_key = None
                 self._clear_encrypted_packet()
@@ -151,6 +241,7 @@ class NodeAGui:
             self._session_id = payload.session_id
             self._public_key = bytes(payload.public_key)
             self._append_log(f"KeyGen completed for session {payload.session_id}")
+            self._start_peer(payload.session_id, self._public_key)
             self._update_controls()
         elif event.kind == "complete" and isinstance(payload, EncryptedPayload):
             self._session_id = None
@@ -166,6 +257,9 @@ class NodeAGui:
                 f"AES-256-GCM packet ready for session {payload.session_id}; "
                 "the peer must verify its tag to confirm decryption.")
             self._append_log(f"Local AES-256-GCM encryption completed for session {payload.session_id}")
+            if self._peer_link is not None and self._encrypted_packet is not None:
+                self._peer_link.send_packet(self._encrypted_packet)
+                self._append_log("AES packet queued for Node B")
             self._update_controls()
         elif event.kind == "error" and isinstance(payload, ErrorPayload):
             self._session_id = None
