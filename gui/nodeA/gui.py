@@ -1,5 +1,6 @@
 ﻿"""Tkinter interface for the Node A KeyGen and Decaps workflow."""
 from pathlib import Path
+from datetime import datetime
 import queue
 import threading
 import tkinter as tk
@@ -15,6 +16,10 @@ from controller import (
     WorkflowState,
 )
 from aes_service import GcmPacket
+from peer_link import PeerLink
+from peer_protocol import DEFAULT_PEER_PORT, STATUS_VERIFIED
+
+PEER_VERIFIED_TEXT = "Bên nhận đã giải mã và xác thực thành công"
 
 
 class NodeAGui:
@@ -38,6 +43,12 @@ class NodeAGui:
         self._packet_export_results: queue.SimpleQueue = queue.SimpleQueue()
         self._import_serial = 0
         self._import_pending = False
+        self._peer_link = None
+        self._active_session_id = None
+        self._peer_fingerprint = None
+        self._local_fingerprint = None
+        self._debug_secret = None
+        self._debug_secret_session = None
         self._build_widgets()
         self._update_controls()
         self.root.title("Node A ML-KEM-768")
@@ -51,7 +62,7 @@ class NodeAGui:
         frame.grid(row=0, column=0, sticky="nsew")
         frame.columnconfigure(1, weight=1)
         frame.rowconfigure(4, weight=1)
-        frame.rowconfigure(8, weight=1)
+        frame.rowconfigure(5, weight=1)
 
         ttk.Label(frame, text="Serial port").grid(row=0, column=0, sticky="w")
         self.port_var = tk.StringVar(value="COM10")
@@ -86,6 +97,7 @@ class NodeAGui:
             state="disabled")
         self.export_aes_button.grid(row=2, column=4, sticky="w", pady=(4, 10))
 
+        self._build_peer_widgets(frame)
         ttk.Label(frame, text="Status").grid(row=3, column=0, sticky="nw")
         self.status_var = tk.StringVar(value="Disconnected")
         ttk.Label(frame, textvariable=self.status_var, wraplength=520).grid(
@@ -97,6 +109,135 @@ class NodeAGui:
         self.event_log = tk.Text(frame, height=8, state="disabled", wrap="word")
         self.event_log.grid(row=5, column=1, columnspan=5, sticky="nsew", pady=(8, 4))
 
+    def _build_peer_widgets(self, parent: ttk.Frame) -> None:
+        """Add the optional TCP peer settings.
+
+        Args:
+            parent: Frame that owns the new row.
+        """
+        row = ttk.Frame(parent)
+        row.grid(row=6, column=0, columnspan=6, sticky="w", pady=(4, 0))
+        self.use_peer_var = tk.BooleanVar(value=False)
+        self.peer_check = ttk.Checkbutton(row, text="Send to Node B over TCP",
+                                          variable=self.use_peer_var)
+        self.peer_check.pack(side="left")
+        ttk.Label(row, text="Address").pack(side="left", padx=(12, 4))
+        self.peer_host_var = tk.StringVar(value="127.0.0.1")
+        self.peer_host_entry = ttk.Entry(row, textvariable=self.peer_host_var, width=18)
+        self.peer_host_entry.pack(side="left")
+        ttk.Label(row, text="Port").pack(side="left", padx=(12, 4))
+        self.peer_port_var = tk.StringVar(value=str(DEFAULT_PEER_PORT))
+        self.peer_port_entry = ttk.Entry(row, textvariable=self.peer_port_var, width=7)
+        self.peer_port_entry.pack(side="left")
+        self.debug_secret_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text="Show derived key (debug)",
+                        variable=self.debug_secret_var,
+                        command=self._update_debug_secret).pack(side="left", padx=(12, 0))
+        self.debug_secret_label = ttk.Label(parent, text="Debug logs can decrypt this session")
+        self.debug_secret_label.grid(row=7, column=1, columnspan=5, sticky="w")
+        self.debug_secret_label.grid_remove()
+
+    def _start_peer(self, session_id: int, public_key: bytes) -> None:
+        """Start a TCP exchange when the operator enabled it.
+
+        Args:
+            session_id: Board session identifier of the new key pair.
+            public_key: Exact 1184-byte public key.
+        """
+        self._cancel_peer()
+        if not self.use_peer_var.get():
+            return
+        try:
+            link = PeerLink(self.peer_host_var.get(), int(self.peer_port_var.get()),
+                            session_id, public_key)
+        except ValueError as exc:
+            self._status_error(f"Node B connection not started: {exc}")
+            self._finish_session(session_id)
+            return
+        self._peer_link = link
+        link.start()
+        self._active_session_id = session_id
+        self._append_log("Sending public key to Node B", session_id)
+
+    def _cancel_peer(self) -> None:
+        """Drop the active TCP exchange."""
+        link, self._peer_link = self._peer_link, None
+        if link is not None:
+            link.cancel()
+
+    def _drain_peer_events(self) -> None:
+        """Apply peer results on the Tk thread."""
+        link = self._peer_link
+        for event in link.poll_events() if link is not None else []:
+            if event.kind == "ciphertext":
+                ciphertext, fingerprint = event.value
+                self._peer_fingerprint = fingerprint
+                self._append_log(f"Ciphertext received; Node B fingerprint {fingerprint}",
+                                 event.session_id)
+                try:
+                    self.controller.submit_ciphertext(event.session_id, ciphertext)
+                except (ValueError, RuntimeError) as exc:
+                    self._status_error(str(exc))
+                    self._cancel_peer()
+                    return
+            elif event.kind == "result":
+                status, remote_fingerprint = event.value
+                match = remote_fingerprint == getattr(self, "_local_fingerprint", None)
+                self._append_log(
+                    f"Shared-secret fingerprint {'MATCH' if match else 'MISMATCH'} "
+                    f"(Node B {remote_fingerprint})", event.session_id)
+                self._show_peer_result(status, match)
+                self._cancel_peer()
+                self._finish_session(event.session_id)
+                return
+            else:
+                self._status_error(f"Node B connection failed: {event.value}", event.session_id)
+                self._cancel_peer()
+                self._finish_session(event.session_id)
+                return
+
+    def _show_peer_result(self, status: str, fingerprint_match: bool = True) -> None:
+        """Show the outcome reported by Node B.
+
+        Args:
+            status: Validated result status from the peer protocol.
+        """
+        if status == STATUS_VERIFIED and fingerprint_match:
+            self._set_aes_result(PEER_VERIFIED_TEXT)
+            self.status_var.set(PEER_VERIFIED_TEXT)
+            self._append_log(PEER_VERIFIED_TEXT, self._active_session_id)
+        elif not fingerprint_match:
+            self._status_error("Node B shared-secret fingerprint mismatch",
+                               self._active_session_id)
+        else:
+            self._status_error(f"Node B did not accept the packet ({status})",
+                               self._active_session_id)
+
+    def _finish_session(self, session_id: int) -> None:
+        """Release Send after the matching peer exchange has terminated."""
+        finish = getattr(self.controller, "finish_peer_exchange", None)
+        if finish is not None:
+            finish(session_id)
+        self._active_session_id = None
+        self._clear_debug_secret()
+        self._update_controls()
+
+    def _update_debug_secret(self) -> None:
+        if (self.debug_secret_var.get() and self._debug_secret is not None and
+                self._debug_secret_session == self._active_session_id):
+            self.debug_secret_label.configure(
+                text=f"WARNING: debug logs can decrypt this session. Derived key: "
+                     f"{self._debug_secret.hex()}")
+            self.debug_secret_label.grid()
+        else:
+            self._clear_debug_secret()
+
+    def _clear_debug_secret(self) -> None:
+        self._debug_secret = None
+        self._debug_secret_session = None
+        self.debug_secret_label.configure(text="Debug logs can decrypt this session")
+        self.debug_secret_label.grid_remove()
+
     def close(self) -> None:
         if self._closed:
             return
@@ -107,6 +248,7 @@ class NodeAGui:
             except tk.TclError:
                 pass
             self._poll_after_id = None
+        self._cancel_peer()
         self.controller.shutdown()
         try:
             self.root.destroy()
@@ -124,6 +266,7 @@ class NodeAGui:
         self._drain_file_results()
         for event in self.controller.poll_events():
             self._handle_event(event)
+        self._drain_peer_events()
         self._schedule_poll()
 
     def _handle_event(self, event) -> None:
@@ -135,6 +278,11 @@ class NodeAGui:
             self._state = payload.state
             if payload.state in (WorkflowState.DISCONNECTED, WorkflowState.ERROR,
                                  WorkflowState.KEYGEN_RUNNING):
+                self._cancel_peer()
+                self._active_session_id = None
+                self._local_fingerprint = None
+                self._peer_fingerprint = None
+                self._clear_debug_secret()
                 self._session_id = None
                 self._public_key = None
                 self._clear_encrypted_packet()
@@ -149,8 +297,12 @@ class NodeAGui:
             self._append_log(f"Connected to {payload.port}")
         elif event.kind == "keygen_complete" and isinstance(payload, KeygenPayload):
             self._session_id = payload.session_id
+            self._active_session_id = payload.session_id
+            self._peer_fingerprint = None
+            self._local_fingerprint = None
             self._public_key = bytes(payload.public_key)
-            self._append_log(f"KeyGen completed for session {payload.session_id}")
+            self._append_log(f"KeyGen completed", payload.session_id)
+            self._start_peer(payload.session_id, self._public_key)
             self._update_controls()
         elif event.kind == "complete" and isinstance(payload, EncryptedPayload):
             self._session_id = None
@@ -165,7 +317,19 @@ class NodeAGui:
             self._set_aes_result(
                 f"AES-256-GCM packet ready for session {payload.session_id}; "
                 "the peer must verify its tag to confirm decryption.")
-            self._append_log(f"Local AES-256-GCM encryption completed for session {payload.session_id}")
+            self._local_fingerprint = payload.fingerprint
+            self._append_log(
+                f"Local AES-256-GCM encryption completed; shared-secret fingerprint "
+                f"{payload.fingerprint}", payload.session_id)
+            if self.debug_secret_var.get() and len(payload.shared_secret) == 32:
+                self._debug_secret = bytes(payload.shared_secret)
+                self._debug_secret_session = payload.session_id
+                self._update_debug_secret()
+            if self._peer_link is not None and self._encrypted_packet is not None:
+                self._peer_link.send_packet(self._encrypted_packet, payload.fingerprint)
+                self._append_log("AES packet queued for Node B", payload.session_id)
+            elif self.use_peer_var.get():
+                self._finish_session(payload.session_id)
             self._update_controls()
         elif event.kind == "error" and isinstance(payload, ErrorPayload):
             self._session_id = None
@@ -371,7 +535,12 @@ class NodeAGui:
         self.export_aes_button.configure(
             state="normal" if has_packet and not self._packet_export_pending else "disabled")
 
-    def _append_log(self, message: str) -> None:
+    def _append_log(self, message: str, session_id: int | None = None) -> None:
+        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+        if session_id is not None:
+            message = f"[{timestamp}] [session {session_id}] {message}"
+        else:
+            message = f"[{timestamp}] {message}"
         self.event_log.configure(state="normal")
         self.event_log.insert("end", message + "\n")
         self.event_log.see("end")
@@ -383,9 +552,9 @@ class NodeAGui:
         self.aes_result.insert("1.0", message)
         self.aes_result.configure(state="disabled")
 
-    def _status_error(self, message: str) -> None:
+    def _status_error(self, message: str, session_id: int | None = None) -> None:
         self.status_var.set(message)
-        self._append_log(message)
+        self._append_log(message, session_id)
 
 
 def create_app(root: tk.Tk | None = None, controller=None) -> NodeAGui:
