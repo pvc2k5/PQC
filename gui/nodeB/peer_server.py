@@ -1,9 +1,9 @@
-"""Node B TCP server: public key, Encaps, AES packet, and result."""
+"""Server TCP của Node B: khóa công khai, Encaps, gói AES và kết quả."""
 import socket
 import threading
 from typing import Callable
 
-import client  # noqa: F401  (adds gui/nodeA to the module search path)
+import client  # noqa: F401  (thêm gui/nodeA vào đường dẫn tìm module)
 import peer_protocol as peer
 from cryptography.exceptions import InvalidTag
 from aes_service import decrypt_message
@@ -12,15 +12,15 @@ ACCEPT_POLL_S = 0.25
 
 
 class PeerServer:
-    """Serve one Node A connection at a time.
+    """Phục vụ lần lượt từng kết nối từ Node A.
 
     Args:
-        encaps: Callable taking a 1184-byte public key and returning an
-            EncapsResult. It raises an exception on board failure.
-        emit: Thread-safe callable receiving an event name and keyword values.
-        host: Local listen address.
-        port: Local TCP port, or zero to select a free port.
-        timeout_s: Deadline in seconds for each received message.
+        encaps: Hàm nhận khóa công khai 1184 byte, trả về EncapsResult.
+            Hàm ném ngoại lệ khi board lỗi.
+        emit: Hàm an toàn đa luồng, nhận tên sự kiện và các giá trị kèm theo.
+        host: Địa chỉ lắng nghe trên máy này.
+        port: Cổng TCP, 0 để hệ điều hành tự chọn cổng trống.
+        timeout_s: Hạn chót tính bằng giây cho mỗi bản tin nhận.
     """
 
     def __init__(self, encaps: Callable, emit: Callable, host: str = "127.0.0.1",
@@ -46,25 +46,25 @@ class PeerServer:
         self.address = self._listener.getsockname()
 
     def start(self) -> None:
-        """Start accepting connections and return immediately."""
+        """Bắt đầu nhận kết nối rồi trả về ngay."""
         self._thread = threading.Thread(target=self._run, name="nodeb-peer", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
-        """Stop accepting and close the active connection without waiting."""
+        """Ngừng nhận và đóng kết nối hiện tại, không chờ."""
         self._stop.set()
         with self._lock:
             connection = self._connection
         peer.close_socket(connection)
 
     def join(self, timeout_s: float) -> bool:
-        """Wait for the server thread.
+        """Chờ luồng server kết thúc.
 
         Args:
-            timeout_s: Maximum wait in seconds.
+            timeout_s: Thời gian chờ tối đa, tính bằng giây.
 
         Returns:
-            True when the thread is no longer running.
+            True khi luồng không còn chạy.
         """
         if self._thread is not None:
             self._thread.join(timeout_s)

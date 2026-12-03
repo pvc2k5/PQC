@@ -1,4 +1,4 @@
-"""Node B desktop app: pk.bin -> Encaps on the board -> ct.bin -> packet.json -> text."""
+"""Giao diện Node B: pk.bin -> Encaps trên board -> ct.bin -> packet.json -> văn bản."""
 import queue
 import threading
 import tkinter as tk
@@ -51,7 +51,7 @@ class NodeBApp:
         root.after(80, self._poll)
 
     def _build_peer_row(self, parent):
-        """Add TCP server controls to the parent frame."""
+        """Thêm các ô điều khiển server TCP vào khung cha."""
         row = ttk.Frame(parent)
         row.grid(row=4, column=0, columnspan=3, sticky='w', pady=(0, 8))
         self.host = tk.StringVar(value='127.0.0.1')
@@ -66,7 +66,7 @@ class NodeBApp:
         self.stop_btn.pack(side='left')
 
     def start_server(self):
-        """Serve Node A with the connected board."""
+        """Phục vụ Node A bằng board đang kết nối."""
         board = self.client
         try:
             server = PeerServer(board.encaps, self._emit_peer, self.host.get().strip(),
@@ -75,14 +75,14 @@ class NodeBApp:
             self.status.set(f'Lỗi: {exc}')
             return
         self.server = server
-        self.result = None  # manual and TCP sessions never share a secret
+        self.result = None  # phiên thủ công và phiên TCP không dùng chung khóa
         self._show('')
         server.start()
         self.status.set('Đang chờ Node A tại {}:{}'.format(*server.address[:2]))
         self._update()
 
     def stop_server(self):
-        """Request server shutdown. The stopped event restores the controls."""
+        """Yêu cầu dừng server. Sự kiện stopped sẽ bật lại các nút."""
         if self.server is not None:
             self.server.stop()
 
@@ -134,7 +134,7 @@ class NodeBApp:
         state(self.stop_btn, not idle)
 
     def _work(self, text, job, done):
-        """Run a serial job off the Tk thread."""
+        """Chạy công việc với cổng COM ngoài luồng Tk để giao diện không bị treo."""
         self.status.set(text)
         self._update(busy=True)
 
@@ -154,7 +154,7 @@ class NodeBApp:
             if error is None:
                 done(value)
             else:
-                self.client = None  # the client closes itself on board errors
+                self.client = None  # client tự đóng khi board báo lỗi
                 self.status.set(f'Lỗi: {error}. Hãy kết nối lại.')
             self._update()
         self.root.after(80, self._poll)
@@ -187,7 +187,7 @@ class NodeBApp:
         except (OSError, ValueError) as exc:
             self.status.set(f'Lỗi: {exc}')
             return
-        self.result = None  # never decrypt with an older secret
+        self.result = None  # không bao giờ giải mã bằng khóa của lần trước
         self._show('')
         client = self.client
         self._work('Đang chạy Encaps trên board…', lambda: client.encaps(key), self._encapsulated)

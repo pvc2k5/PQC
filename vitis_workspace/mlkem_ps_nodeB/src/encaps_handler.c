@@ -1,6 +1,6 @@
-/* Node B command set: PING and ENCAPS.
- * Frame parsing is shared with Node A (app/protocol.c, app/firmware_loop.c);
- * ML-KEM comes from sw/mlkem. This file is hardware independent. */
+/* Tập lệnh Node B: PING và ENCAPS.
+ * Phần tách khung dùng chung với Node A (app/protocol.c, app/firmware_loop.c).
+ * ML-KEM lấy từ sw/mlkem. File này không phụ thuộc phần cứng. */
 #include <string.h>
 
 #include "command_handler.h"
@@ -36,8 +36,8 @@ static void respond_status(protocol_frame_t *response, uint8_t status)
     response->payload_length = 1U;
 }
 
-/* Request:  pk[1184] || m[32], m being fresh random bytes from the host.
- * Response: status || ct[1088] || ss[32] || ticks_le32 || ticks_hz_le32. */
+/* Yêu cầu:  pk[1184] || m[32], m là byte ngẫu nhiên mới do PC gửi.
+ * Phản hồi: status || ct[1088] || ss[32] || ticks_le32 || ticks_hz_le32. */
 static void handle_encaps(const protocol_frame_t *request, protocol_frame_t *response)
 {
     const uint8_t *pk = request->payload;
@@ -49,7 +49,7 @@ static void handle_encaps(const protocol_frame_t *request, protocol_frame_t *res
         respond_status(response, STATUS_BAD_LENGTH);
         return;
     }
-    /* Includes the FIPS 203 modulus check of pk; excludes UART transfer. */
+    /* Tính cả bước kiểm tra pk theo FIPS 203, không tính thời gian truyền UART. */
     start = platform_ticks();
     status = mlkem768_encaps_internal(response->payload + CT_OFFSET,
                                       response->payload + KEY_OFFSET,

@@ -1,8 +1,8 @@
-"""Node B tests. The real firmware C code runs either in a host DLL or, with
---qemu, as the Cortex-A9 ELF inside the Vitis Zynq emulator.
+"""Test Node B. Mã C thật của firmware chạy trong DLL trên PC, hoặc với --qemu
+thì chạy ELF Cortex-A9 trong bộ giả lập Zynq của Vitis.
 
     python gui/nodeB/test_nodeB.py
-    python gui/nodeB/test_nodeB.py --qemu     (after vitis_workspace/mlkem_ps_nodeB/build.py)
+    python gui/nodeB/test_nodeB.py --qemu     (sau khi chạy vitis_workspace/mlkem_ps_nodeB/build.py)
 """
 import contextlib
 import ctypes as C
@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FIRMWARE = ROOT / 'vitis_workspace/mlkem_ps_nodeB'
 sys.path[:0] = [str(HERE), str(FIRMWARE)]
-import build  # firmware source list, shared with the Cortex-A9 build
+import build  # danh sách mã nguồn firmware, dùng chung với bản build Cortex-A9
 import cli
 from client import BoardError, NodeBClient, decrypt_file
 from aes_service import encrypt_message
@@ -46,7 +46,7 @@ def compile_dll(folder):
 
 
 class HostSerial:
-    """Serial-like transport that feeds bytes to the firmware loop in the DLL."""
+    """Cổng nối tiếp giả, đưa từng byte vào vòng lặp firmware trong DLL."""
 
     def __init__(self, lib, **_):
         self.lib, self.rx, self.output = lib, bytearray(), (C.c_uint8 * 1294)()
@@ -72,7 +72,7 @@ class HostSerial:
 
 
 class SocketSerial:
-    """Serial-like transport over the emulated UART1 TCP port."""
+    """Cổng nối tiếp giả, đi qua cổng TCP của UART1 giả lập."""
 
     def __init__(self, port, **_):
         self.sock = socket.create_connection(('127.0.0.1', port), 5)
@@ -101,7 +101,7 @@ def start_qemu():
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
-    # SLCR writes are the ones Vitis itself uses for Zynq emulation.
+    # Các giá trị SLCR này chính là giá trị Vitis dùng khi giả lập Zynq.
     slcr = [(0xf8000008, 0xDF0D), (0xf8000140, 0x00500801), (0xf800012c, 0x1ed044d), (0xf8000108, 0x1e008)]
     command = [str(exe), '-M', 'arm-generic-fdt-7series', '-dtb', str(emulation / 'dtbs/zynq/zynq-arm.dtb'),
                '-display', 'none', '-monitor', 'none', '-serial', 'null',
@@ -133,14 +133,14 @@ class NodeBTests(unittest.TestCase):
         else:
             factory = lambda **kw: HostSerial(self.lib)
         if getattr(self, '_client', None):
-            self._client.close()  # one serial owner at a time
+            self._client.close()  # mỗi lúc chỉ một nơi được giữ cổng
         client = self._client = NodeBClient('TEST', timeout_s=10, transport_factory=factory)
         client.connect()
         self.addCleanup(client.close)
         return client
 
     def keypair(self):
-        # Node A side: KeyGen and Decaps of the team library.
+        # Phía Node A: KeyGen và Decaps của thư viện nhóm.
         pk, sk = (C.c_uint8 * 1184)(), (C.c_uint8 * 2400)()
         self.assertEqual(0, self.lib.mlkem768_keygen_internal(pk, sk, secrets.token_bytes(32), secrets.token_bytes(32)))
         return bytes(pk), bytes(sk)
@@ -236,7 +236,7 @@ class NodeBTests(unittest.TestCase):
         base = Path(self.folder.name)
         (base / 'pk.bin').write_bytes(pk)
 
-        def node_a(_):  # Node A answers with a packet while the CLI waits
+        def node_a(_):  # Node A trả gói tin trong lúc dòng lệnh đang chờ
             key = self.decaps((base / 'ct.bin').read_bytes(), sk)
             (base / 'packet.json').write_text(encrypt_message(key, 'hello', 7).to_json(), encoding='utf-8')
         output = io.StringIO()

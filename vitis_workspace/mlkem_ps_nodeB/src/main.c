@@ -1,5 +1,5 @@
-/* Node B firmware: ML-KEM-768 Encaps on the Zynq-7000 PS (Cortex-A9).
- * The PL accelerator is not accessed. */
+/* Firmware Node B: ML-KEM-768 Encaps trên PS của Zynq-7000 (Cortex-A9).
+ * Không truy cập bộ tăng tốc trên PL. */
 #include <stddef.h>
 #include <stdint.h>
 

@@ -1,4 +1,4 @@
-"""Node B board client: Encaps over the UART framing shared with Node A."""
+"""Client nói chuyện với board Node B: Encaps qua khung UART dùng chung với Node A."""
 from dataclasses import dataclass, field
 from pathlib import Path
 import secrets
@@ -6,7 +6,7 @@ import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / 'nodeA'))
 import board_client
-from aes_service import GcmPacket, decrypt_message  # noqa: F401  (re-exported)
+from aes_service import GcmPacket, decrypt_message  # noqa: F401  (cho module khác import lại)
 from board_client import BoardClient, BoardError
 
 COMMAND_ENCAPS = 0x05
@@ -21,7 +21,7 @@ board_client.STATUS_NAMES.setdefault(0x08, 'INVALID_PK')
 
 @dataclass(frozen=True)
 class EncapsResult:
-    """Ciphertext for Node A and the local shared secret."""
+    """Ciphertext gửi cho Node A và khóa chung giữ tại máy này."""
     ciphertext: bytes
     shared_secret: bytes = field(repr=False)
     ticks: int = 0
@@ -29,22 +29,22 @@ class EncapsResult:
 
     @property
     def board_ms(self):
-        """Encaps time measured on the board, or None without a timer."""
+        """Thời gian Encaps đo trên board (ms), None nếu board không có bộ đếm."""
         return self.ticks * 1000 / self.ticks_hz if self.ticks_hz else None
 
 
 class NodeBClient(BoardClient):
-    """UART connection to the Node B firmware."""
+    """Kết nối UART tới firmware Node B."""
 
     def connect(self) -> None:
-        # Node B has no key session, so only PING is needed.
+        # Node B không có phiên khóa nên chỉ cần PING.
         self._applied_timeout = None
         super().connect(reset_session=False)
 
     def _set_timeout(self, remaining: float) -> None:
-        # BoardClient calls this before every byte. Each assignment reconfigures a
-        # Windows COM port (about 10 ms on CP210x), so assign only on change.
-        # The request loop still enforces the absolute deadline.
+        # BoardClient gọi hàm này trước mỗi byte. Mỗi lần gán là Windows cấu hình lại
+        # cổng COM (khoảng 10 ms với CP210x) nên chỉ gán khi giá trị thay đổi.
+        # Vòng lặp gửi nhận vẫn kiểm tra hạn chót của cả yêu cầu.
         value = min(remaining, POLL_SECONDS)
         if value != self._applied_timeout:
             self._transport.timeout = value
@@ -53,11 +53,11 @@ class NodeBClient(BoardClient):
 
     @property
     def connected(self) -> bool:
-        """Return whether the serial transport is open."""
+        """Cho biết cổng nối tiếp có đang mở hay không."""
         return self._transport is not None
 
     def encaps(self, public_key: bytes, message: bytes | None = None) -> EncapsResult:
-        """Encapsulate to a 1184-byte key; message is for test vectors only."""
+        """Encaps với khóa 1184 byte. message chỉ dùng khi chạy vector kiểm thử."""
         if not isinstance(public_key, bytes) or len(public_key) != PUBLIC_KEY_SIZE:
             raise ValueError('public key must be exactly 1184 bytes')
         if message is None:
@@ -82,7 +82,7 @@ def read_public_key(path) -> bytes:
 
 
 def decrypt_file(path, shared_secret: bytes) -> str:
-    """Authenticate and decrypt a packet exported by Node A."""
+    """Xác thực rồi giải mã gói tin Node A xuất ra."""
     path = Path(path)
     if path.stat().st_size > MAX_PACKET_FILE:
         raise ValueError('packet file is too large')

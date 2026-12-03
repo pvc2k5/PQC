@@ -1,5 +1,5 @@
-/* Classic BSPs (Vitis 2022.2) provide XTime_GetTime() in xtime_l.h.
- * Do not add this directory to the include path of newer BSPs. */
+/* BSP kiểu cũ (Vitis 2022.2) khai báo XTime_GetTime() trong xtime_l.h.
+ * Không thêm thư mục này vào đường dẫn include của BSP mới hơn. */
 #ifndef XILTIMER_H
 #define XILTIMER_H
 #include "xtime_l.h"

@@ -1,7 +1,7 @@
-"""TCP exchange tests with the real Node A controller and firmware C code.
+"""Test trao đổi TCP với controller thật của Node A và mã C của firmware.
 
     python gui/nodeB/test_peer.py
-    python gui/nodeB/test_peer.py --port COMx   (Encaps on a real Node B board)
+    python gui/nodeB/test_peer.py --port COMx   (Encaps trên board Node B thật)
 """
 import argparse
 import dataclasses
@@ -32,7 +32,7 @@ TEXT = 'hello, xin chào 🔐'
 
 
 def load_node_a_gui():
-    """Load gui/nodeA/gui.py under a name that does not clash with Node B."""
+    """Nạp gui/nodeA/gui.py bằng tên khác để không trùng với Node B."""
     spec = importlib.util.spec_from_file_location('nodea_gui', base.ROOT / 'gui/nodeA/gui.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -40,7 +40,7 @@ def load_node_a_gui():
 
 
 class FakeNodeABoard:
-    """Node A board API backed by the team ML-KEM library."""
+    """Board Node A giả lập, bên trong dùng thư viện ML-KEM của nhóm."""
 
     def __init__(self, lib):
         self.lib, self.sk = lib, None
@@ -103,7 +103,7 @@ class PeerTests(unittest.TestCase):
         return sock
 
     def run_simulated_node_a(self, server, text, encryptor):
-        """Run the six steps without the Node A window, which may lack TCP support."""
+        """Chạy đủ 6 bước không cần cửa sổ Node A, vì bản đó có thể chưa có TCP."""
         board = FakeNodeABoard(self.lib)
         keys = board.keygen(secrets.token_bytes(64))
         link = PeerLink(*server.address, keys.session_id, keys.public_key)
@@ -118,7 +118,7 @@ class PeerTests(unittest.TestCase):
         return f'{event.kind}: {event.value}'
 
     def run_node_a(self, server, text=TEXT, encryptor=None):
-        """Drive the real Node A window until the peer result arrives."""
+        """Điều khiển cửa sổ Node A thật cho đến khi có kết quả từ Node B."""
         module = load_node_a_gui()
         if not hasattr(module, 'PeerLink'):
             return self.run_simulated_node_a(server, text, encryptor or encrypt_message)
@@ -259,7 +259,7 @@ class PeerTests(unittest.TestCase):
             app.client = board
             app.tcp_port.set('0')
             app.start_server()
-            # Coefficients above q make the firmware answer INVALID_PK.
+            # Hệ số lớn hơn q khiến firmware trả INVALID_PK.
             peer.send_public_key(self.raw(app.server), 1, bytes([255]) * 1184)
             end = time.monotonic() + WAIT_S
             while app.server is not None and time.monotonic() < end:
@@ -298,6 +298,7 @@ class PeerTests(unittest.TestCase):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(errors='backslashreplace')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port')
     PORT = parser.parse_args().port

@@ -1,4 +1,4 @@
-"""Build Node B firmware for Cortex-A9 with Vitis 2022.2 (xsct + arm-none-eabi-gcc).
+"""Build firmware Node B cho Cortex-A9 bằng Vitis 2022.2 (xsct + arm-none-eabi-gcc).
 
     python build.py [--vitis F:\\Xilinx\\Vitis\\2022.2] [--opt O2]
 """
@@ -6,6 +6,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -47,6 +48,7 @@ def make_bsp(vitis, out):
 
 
 def main():
+    sys.stdout.reconfigure(errors='backslashreplace')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--vitis')
     parser.add_argument('--opt', default='O2', choices=['Os', 'O2', 'O3'])
@@ -67,8 +69,8 @@ def main():
         objects.append(out / (source.stem + '.o'))
         run(gcc, *flags, '-c', source, '-o', objects[-1])
     elf = out / 'mlkem_ps_nodeB.elf'
-    # ML-KEM keeps its polynomials on the stack; reserve 64 KiB.
-    # Same start files as Xilinx.spec: the BSP supplies reset code instead of crt0.
+    # ML-KEM để các đa thức trên stack nên dành sẵn 64 KiB.
+    # Cùng file khởi động như Xilinx.spec: BSP lo mã reset thay cho crt0.
     spec = out / 'Xilinx.spec'
     spec.write_text('*startfile:' + chr(10) + 'crti%O%s crtbegin%O%s' + chr(10), encoding='ascii')
     run(gcc, *CPU, f'-specs={spec}', '-T', NODE_A / 'lscript.ld', '-Wl,--defsym,_STACK_SIZE=0x10000',

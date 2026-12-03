@@ -1,4 +1,4 @@
-"""Node A side of the TCP exchange, run off the Tk thread."""
+"""Phía Node A của trao đổi TCP, chạy ngoài luồng Tk."""
 from dataclasses import dataclass
 import queue
 import socket
@@ -10,12 +10,12 @@ from aes_service import GcmPacket
 
 @dataclass(frozen=True)
 class PeerEvent:
-    """Immutable event for the UI thread.
+    """Sự kiện không thay đổi được, gửi cho luồng giao diện.
 
     Args:
-        kind: ``ciphertext``, ``result``, or ``error``.
-        session_id: Board session that owns the event.
-        value: Ciphertext bytes, result status, or safe error text.
+        kind: ``ciphertext``, ``result`` hoặc ``error``.
+        session_id: Phiên của board sinh ra sự kiện.
+        value: Byte ciphertext, trạng thái kết quả hoặc nội dung lỗi không chứa bí mật.
     """
     kind: str
     session_id: int
@@ -23,14 +23,14 @@ class PeerEvent:
 
 
 class PeerLink:
-    """Exchange one session with Node B. Create a new link for each session.
+    """Trao đổi một phiên với Node B. Mỗi phiên tạo một đối tượng mới.
 
     Args:
-        host: Node B address.
-        port: Node B TCP port.
-        session_id: Nonzero board session identifier.
-        public_key: Exact 1184-byte public key.
-        packet_timeout_s: Maximum wait in seconds for local Decaps and AES.
+        host: Địa chỉ Node B.
+        port: Cổng TCP của Node B.
+        session_id: Mã phiên của board, khác 0.
+        public_key: Khóa công khai đúng 1184 byte.
+        packet_timeout_s: Thời gian tối đa (giây) chờ Decaps và AES tại Node A.
     """
 
     def __init__(self, host: str, port: int, session_id: int, public_key: bytes,
@@ -50,19 +50,19 @@ class PeerLink:
         self._cancelled = False
 
     def start(self) -> None:
-        """Start the exchange and return immediately."""
+        """Bắt đầu trao đổi rồi trả về ngay."""
         threading.Thread(target=self._run, name="nodea-peer", daemon=True).start()
 
     def send_packet(self, packet: GcmPacket) -> None:
-        """Queue the AES packet produced after Decaps.
+        """Đưa gói AES tạo sau Decaps vào hàng đợi để gửi.
 
         Args:
-            packet: Immutable packet for this session.
+            packet: Gói tin không thay đổi được của phiên này.
         """
         self._packets.put(packet)
 
     def cancel(self) -> None:
-        """Close the connection and suppress later events."""
+        """Đóng kết nối và bỏ mọi sự kiện về sau."""
         with self._lock:
             self._cancelled = True
             sock, self._socket = self._socket, None
@@ -70,7 +70,7 @@ class PeerLink:
         peer.close_socket(sock)
 
     def poll_events(self) -> list[PeerEvent]:
-        """Return events queued since the previous call, or none after cancel."""
+        """Trả các sự kiện mới từ lần gọi trước, rỗng nếu đã hủy."""
         result = []
         while True:
             try:
